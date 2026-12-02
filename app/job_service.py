@@ -26,3 +26,14 @@ class JobService:
         dag = dag or date.today()
         jobber = [j for j in self._jobber if j.tidspunkt.date() == dag]
         return sorted(jobber, key=lambda j: j.tidspunkt)
+
+    def hent_neste_jobb(self, dag: date | None = None) -> Job | None:
+        """Jobben som pågår nå, ellers den første som ikke er ferdig."""
+        jobber = self.hent_dagens_jobber(dag)
+        for jobb in jobber:
+            if jobb.status == "pågår":
+                return jobb
+        for jobb in jobber:
+            if jobb.status != "ferdig":
+                return jobb
+        return None
