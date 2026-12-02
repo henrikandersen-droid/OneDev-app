@@ -25,6 +25,24 @@ def opprett_database():
     tilkobling.commit()
     tilkobling.close()
 
+def opprett_henvendelse_database():
+    tilkobling = sqlite3.connect("onedevos.db")
+    peker = tilkobling.cursor()
+
+    peker.execute("""
+        CREATE TABLE IF NOT EXISTS henvendelser (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kunde TEXT NOT NULL,
+            kontaktperson TEXT,
+            telefon TEXT NOT NULL,
+            beskrivelse TEXT NOT NULL,
+            opprettet TEXT NOT NULL
+        )
+    """)
+
+    tilkobling.commit()
+    tilkobling.close()
+
 
 class Jobbregistrering(BaseModel):
     kunde: str
@@ -32,6 +50,13 @@ class Jobbregistrering(BaseModel):
     jobb: str
     status: str
     neste_handling: str
+
+
+class NyHenvendelse(BaseModel):
+    kunde: str
+    kontaktperson: str = ""
+    telefon: str
+    beskrivelse: str
 
 
 @app.get("/")
@@ -90,4 +115,56 @@ def hent_registreringer():
 
     return resultat
 
+@app.post("/henvendelser")
+def opprett_henvendelse(henvendelse: NyHenvendelse):
+    tilkobling = sqlite3.connect("onedevos.db")
+    peker = tilkobling.cursor()
+
+    opprettet = datetime.now().isoformat()
+
+    peker.execute("""
+        INSERT INTO henvendelser
+        (kunde, kontaktperson, telefon, beskrivelse, opprettet)
+        VALUES (?, ?, ?, ?, ?)
+    """, (
+        henvendelse.kunde,
+        henvendelse.kontaktperson,
+        henvendelse.telefon,
+        henvendelse.beskrivelse,
+        opprettet
+    ))
+
+    henvendelse_id = peker.lastrowid
+
+    tilkobling.commit()
+    tilkobling.close()
+
+    return {
+        "melding": "Henvendelse lagret",
+        "henvendelse": {
+            "id": henvendelse_id,
+            "kunde": henvendelse.kunde,
+            "kontaktperson": henvendelse.kontaktperson,
+            "telefon": henvendelse.telefon,
+            "beskrivelse": henvendelse.beskrivelse,
+            "opprettet": opprettet
+        }
+    }
+
+
+@app.get("/henvendelser")
+def hent_henvendelser():
+    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling.row_factory = sqlite3.Row
+    peker = tilkobling.cursor()
+
+    peker.execute("SELECT * FROM henvendelser ORDER BY id DESC")
+    resultat = [dict(rad) for rad in peker.fetchall()]
+
+    tilkobling.close()
+
+    return resultat
+
+
 opprett_database()
+opprett_henvendelse_database()
