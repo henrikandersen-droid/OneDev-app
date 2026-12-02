@@ -5,3 +5,4 @@ storage/
 *.db
 .env
 .DS_Store
+.flet/
