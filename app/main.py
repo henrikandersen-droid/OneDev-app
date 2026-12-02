@@ -11,8 +11,10 @@ def main(page: ft.Page):
     page.padding = 20
 
     def apne_jobb(jobb: Job):
-        # F6: her skal jobbkortet åpnes
-        print(f"Åpner jobb {jobb.id}")
+        # F6: her skal jobbkortet åpnes. Til da vises en kort melding.
+        page.show_dialog(ft.SnackBar(
+            ft.Text(f"Du trykket på {jobb.kunde}. Jobbkortet kommer i F6.")
+        ))
 
     page.add(bygg_hjem("Ola", apne_jobb))
 
