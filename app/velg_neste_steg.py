@@ -1,6 +1,6 @@
 """
 
-Brukerhistorie (T4):
+Brukerhistorie (F8):
     Som håndverker vil jeg velge neste steg (Ring fredag / Ny avtale / Ingenting mer),
     slik at kontoret vet hva de skal gjøre.
 
