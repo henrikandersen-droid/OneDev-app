@@ -3,3 +3,5 @@ flet-geolocator
 fastapi
 uvicorn
 flet-map
+sqlmodel
+python-dotenv
