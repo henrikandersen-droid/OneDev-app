@@ -1,2 +1,4 @@
-flet[all]==1.1.4fastapi
+flet[all]==1.1.4
+fastapi
 uvicorn
+flet-map
