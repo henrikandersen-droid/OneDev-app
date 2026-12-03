@@ -4,6 +4,7 @@ import flet as ft
 
 from job_service import JobService
 from models import Job
+from veibeskrivelse import lag_veibeskrivelse_url
 
 STATUS_IKON = {
     "planlagt": ft.Icons.SCHEDULE,
@@ -20,7 +21,12 @@ def jobb_kort(job: Job, on_click) -> ft.Card:
                           weight=ft.FontWeight.BOLD),
             subtitle=ft.Text(f"{job.adresse}\n{job.type} · {job.status}"),
             is_three_line=True,
-            trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT),
+            # F3: knapp som åpner Google Maps med kjørerute til kunden
+            trailing=ft.IconButton(
+                icon=ft.Icons.DIRECTIONS,
+                tooltip="Veibeskrivelse",
+                url=lag_veibeskrivelse_url(job.adresse),
+            ),
             on_click=lambda e: on_click(job),
         )
     )
@@ -58,5 +64,6 @@ def main(page: ft.Page):
     page.add(bygg_dagens_jobber(apne_jobb))
 
 
+# Gjør at filen kan kjøres alene for testing
 if __name__ == "__main__":
     ft.run(main)

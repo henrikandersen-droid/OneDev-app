@@ -2,3 +2,4 @@ flet[all]==1.1.4
 flet-geolocator
 fastapi
 uvicorn
+flet-map
