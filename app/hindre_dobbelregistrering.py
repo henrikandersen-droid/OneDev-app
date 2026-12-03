@@ -13,6 +13,7 @@ Den tåler også små skrivefeil:
     «Storgata 12»     og  «Storgte 12»
 """
 
+from dataclasses import asdict, is_dataclass
 from difflib import SequenceMatcher
 
 # Ord som fjernes fra kundenavn, fordi de ikke sier noe om hvem kunden er.
@@ -41,7 +42,7 @@ MAKS_LENGDE = 200
 
 # Det eneste advarselen trenger å vise. Alt annet (telefon, kontaktperson,
 # beskrivelse) blir fjernet før treffene sendes tilbake (dataminimering).
-TRYGGE_FELT = ["id", "kunde", "adresse", "opprettet"]
+TRYGGE_FELT = ["id", "kunde", "adresse", "opprettet", "tidspunkt"]
 
 
 def bare_trygge_felt(henvendelse):
@@ -136,7 +137,10 @@ def finn_duplikater(kunde, adresse, eksisterende):
     Går gjennom alle eksisterende henvendelser og finner de som har
     samme (eller nesten samme) kunde eller adresse som den nye.
 
-    Treffene inneholder bare feltene i TRYGGE_FELT.
+    «eksisterende» kan være ordbøker (fra databasen/API-et) eller
+    dataclass-objekter som Job fra app/models.py – begge fungerer.
+
+    Treffene er alltid ordbøker, og inneholder bare feltene i TRYGGE_FELT.
     """
     ny_kunde = normaliser_kunde(kunde)
     ny_adresse = normaliser_adresse(adresse)
@@ -145,6 +149,9 @@ def finn_duplikater(kunde, adresse, eksisterende):
     adresse_treff = []
 
     for henvendelse in eksisterende:
+        if is_dataclass(henvendelse):
+            henvendelse = asdict(henvendelse)   # Job → ordbok, så .get() virker
+
         gammel_kunde = normaliser_kunde(henvendelse.get("kunde") or "")
         gammel_adresse = normaliser_adresse(henvendelse.get("adresse") or "")
 
