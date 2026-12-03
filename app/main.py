@@ -1,5 +1,11 @@
+import sys
+from pathlib import Path
+
 import flet as ft
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.seed import ferske_testdata
 from hjem import BAKGRUNN, bygg_hjem
 from models import Job
 
@@ -18,5 +24,6 @@ def main(page: ft.Page):
 
     page.add(bygg_hjem("Ola", apne_jobb))
 
-
-ft.run(main)
+if __name__ == "__main__":
+    ferske_testdata()
+    ft.run(main)
