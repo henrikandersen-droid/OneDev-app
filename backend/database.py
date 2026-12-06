@@ -65,6 +65,16 @@ def hent_dagens_jobber(bruker_id: int, dato: date | None = None) -> list[Jobb]:
         )
         return list(s.exec(sporring).all())
 
+def hent_alle_jobber(bruker_id: int) -> list[Jobb]:
+    """Alle jobbene til én montør (alle datoer), sortert etter dato og tid. Kunden lastes med."""
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .where(Jobb.montor_id == bruker_id)
+            .order_by(Jobb.dato, Jobb.starttid)
+            .options(selectinload(Jobb.kunde))
+        )
+        return list(s.exec(sporring).all())
 
 def hent_jobb(jobb_id: int) -> Jobb | None:
     with ny_session() as s:
