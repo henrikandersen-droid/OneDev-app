@@ -1,12 +1,14 @@
-"F28 del 2 av 4: Her legger vi til varsling på når montøren drar fra kunden med en skjer ilustrasjon/simulering"
-"GPS virker ikke på pcen så vi simulerer posijonen med knapper mann trykker på "
-
-import flet as ft 
+"""F28: Varsel når montøren drar fra kunden – skjerm med simulering.
+GPS virker ikke på PC, så vi simulerer posisjonen med knapper.
+«Registrer nå» åpner jobbkortet fra F6 (Lina)."""
+import flet as ft
 
 from avstand import GRENSE_METER, avstand_meter, skal_varsle
 from geokoding import finn_koordinater
 from job_service import JobService
+from jobbkort import bygg_jobbkort
 from posisjon import Posisjonslager
+
 
 def main(page: ft.Page):
     page.title = "F28 – Varsel når jeg drar fra kunden"
@@ -18,7 +20,7 @@ def main(page: ft.Page):
         return
 
     kunde_pos = finn_koordinater(jobb.adresse)  # bare adressen sendes, ikke kundenavnet
-    deling_pa = Posisjonslager().deling_på       # bryteren fra F15
+    deling_pa = Posisjonslager().deling_på       # bryteren fra F15 (Marius)
     tilstand = {
         "har_vaert_der": False,
         "registrert": jobb.status == "ferdig",
@@ -34,15 +36,35 @@ def main(page: ft.Page):
             f"Registrert: {'ja' if tilstand['registrert'] else 'nei'}"
         )
 
-    def registrer_naa(e):
-        tilstand["registrert"] = True
-        page.pop_dialog()
+    # ---------- skjermene ----------
+
+    def vis_hovedskjerm():
         oppdater_status()
-        page.show_dialog(ft.SnackBar(ft.Text("Jobbkortet kobles på i neste steg")))
+        page.controls.clear()
+        page.add(
+            ft.Text("Neste jobb", size=20, weight=ft.FontWeight.BOLD),
+            ft.Text(f"{jobb.kunde} – {jobb.adresse}"),
+            status_tekst,
+            avstand_tekst,
+            ft.Divider(),
+            ft.Text("Simulering (GPS virker ikke på PC):"),
+            ft.Button("1. Jeg er hos kunden", on_click=hos_kunden),
+            ft.Button("2. Jeg kjører bort", on_click=kjorer_bort),
+        )
+
+    def vis_jobbkort():
+        """Åpner jobbkortet fra F6 for jobben varselet gjelder."""
+        jobber = JobService().hent_dagens_jobber()
+        nummer = jobber.index(jobb) + 1 if jobb in jobber else 0
+        page.controls.clear()
+        page.add(bygg_jobbkort(
+            jobb, nummer, len(jobber),
+            on_tilbake=vis_hovedskjerm,
+            on_registrer=jobb_registrert,
+        ))
         page.update()
 
-    def senere(e):
-        page.pop_dialog()
+    # ---------- varselet ----------
 
     def vis_varsel():
         page.show_dialog(ft.AlertDialog(
@@ -53,6 +75,22 @@ def main(page: ft.Page):
                 ft.Button("Registrer nå", on_click=registrer_naa),
             ],
         ))
+
+    def senere(e):
+        page.pop_dialog()
+
+    def registrer_naa(e):
+        page.pop_dialog()
+        vis_jobbkort()
+
+    def jobb_registrert(j):
+        """Kalles når montøren trykker Registrer på jobbkortet."""
+        tilstand["registrert"] = True
+        vis_hovedskjerm()
+        page.show_dialog(ft.SnackBar(ft.Text(f"Jobben hos {j.kunde} er registrert")))
+        page.update()
+
+    # ---------- posisjon ----------
 
     def ny_posisjon(min_pos):
         if kunde_pos is None:
@@ -80,17 +118,7 @@ def main(page: ft.Page):
         if kunde_pos:
             ny_posisjon((kunde_pos[0] + 0.005, kunde_pos[1]))  # ca. 550 m unna
 
-    oppdater_status()
-    page.add(
-        ft.Text("Neste jobb", size=20, weight=ft.FontWeight.BOLD),
-        ft.Text(f"{jobb.kunde} – {jobb.adresse}"),
-        status_tekst,
-        avstand_tekst,
-        ft.Divider(),
-        ft.Text("Simulering (GPS virker ikke på PC):"),
-        ft.Button("1. Jeg er hos kunden", on_click=hos_kunden),
-        ft.Button("2. Jeg kjører bort", on_click=kjorer_bort),
-    )
+    vis_hovedskjerm()
 
 
 if __name__ == "__main__":
