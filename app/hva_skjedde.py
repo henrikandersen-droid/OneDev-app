@@ -1,7 +1,8 @@
 """F7 Velge hva som skjedde.
 Brukeren trykker på Ferdig, Ikke hjemme eller Ring tilbake.
 Ett trykk holder: valget sendes rett videre til neste skjerm
-(F8 «Hva skjer videre?»), så hele registreringen holder seg på maks 4 trykk."""
+(F8 «Hva skjer videre?»), så hele registreringen holder seg på maks 4 trykk.
+Nederst kan man i tillegg holde inne for å snakke, eller skrive (valgfritt)."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,6 +14,7 @@ from hjem import BAKGRUNN, ORANSJE
 from job_service import JobService
 from jobbkort import bygg_jobbkort
 from models import Job
+from notat import Notat, bygg_notat
 
 # Valg: (tekst, ikon, beskrivelse, ny status på jobben)
 HENDELSER = [
@@ -67,12 +69,15 @@ def valg_boks(tekst: str, ikon, beskrivelse: str, on_click) -> ft.Container:
 
 
 def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
-                     bilder: list[Bilde] | None = None) -> ft.Column:
+                     bilder: list[Bilde] | None = None,
+                     notat: Notat | None = None) -> ft.Column:
     """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg.
-    F13: bilder man tar eller velger havner i `bilder`, slik at de kan
-    sendes med registreringen etterpå."""
+    F13: bilder man tar eller velger havner i `bilder`, og talemelding
+    eller tekst havner i `notat`, så de kan sendes med registreringen etterpå."""
     if bilder is None:
         bilder = []
+    if notat is None:
+        notat = Notat()
     return ft.Column(
         [
             ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
@@ -82,9 +87,12 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
             # t=tekst gjør at hver boks husker sitt eget valg
             *[valg_boks(tekst, ikon, beskrivelse, lambda e, t=tekst: on_valgt(t))
               for tekst, ikon, beskrivelse, _ in HENDELSER],
-            # F13: Bilde-knappen nederst, som i prototypen
+            # Bilde, tale eller tekst nederst, som i prototypen (valgfritt)
             ft.Container(height=10),
+            ft.Text("Vil du legge til bilde, si eller skrive mer? Gjør det før du velger over.",
+                    size=14, color="#777777"),
             bygg_bilder(bilder),
+            bygg_notat(notat),
         ],
         spacing=14,
     )
@@ -112,14 +120,21 @@ def main(page: ft.Page):
 
     def vis_hva_skjedde(jobb: Job):
         bilder: list[Bilde] = []
+        notat = Notat()
         vis(bygg_hva_skjedde(jobb, on_tilbake=lambda: vis_jobbkort(jobb),
-                             on_valgt=lambda hendelse: valgt(jobb, hendelse, bilder),
-                             bilder=bilder))
+                             on_valgt=lambda hendelse: valgt(jobb, hendelse, bilder, notat),
+                             bilder=bilder, notat=notat))
 
-    def valgt(jobb: Job, hendelse: str, bilder: list[Bilde]):
+    def valgt(jobb: Job, hendelse: str, bilder: list[Bilde], notat: Notat):
         # Her åpnes F8 «Hva skjer videre?» når den er koblet på
+        ekstra = []
+        if notat.talemelding:
+            ekstra.append("talemelding")
+        if notat.tekst.strip():
+            ekstra.append("tekst")
+        med = f" med {' og '.join(ekstra)}" if ekstra else ""
         page.show_dialog(ft.SnackBar(
-            ft.Text(f"Valgt: {hendelse} med {len(bilder)} bilde(r). "
+            ft.Text(f"Valgt: {hendelse} med {len(bilder)} bilde(r){med.replace(' med ', ', ')}. "
                     "Neste skjerm (F8) kommer her.")
         ))
         vis_jobbkort(jobb)
