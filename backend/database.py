@@ -44,13 +44,20 @@ def ny_session() -> Session:
     return Session(engine)
 
 
-# ---------------------------------------------------------------------------
-# Montør
-# ---------------------------------------------------------------------------
-
 def hent_bruker(bruker_id: int) -> Bruker | None:
     with ny_session() as s:
         return s.get(Bruker, bruker_id)
+    
+
+def hent_bruker_med_firma(bruker_id: int) -> Bruker | None:          # ← NY
+    """Henter brukeren sammen med firmaet (til profilsiden)."""
+    with ny_session() as s:
+        sporring = (
+            select(Bruker)
+            .where(Bruker.id == bruker_id)
+            .options(selectinload(Bruker.firma))
+        )
+        return s.exec(sporring).first()
 
 
 def hent_dagens_jobber(bruker_id: int, dato: date | None = None) -> list[Jobb]:

@@ -1,0 +1,193 @@
+"""Profil-siden: hvem som er logget inn, og valg for Mine data, Innstillinger,
+Varsler og Logg ut. «Mine data» åpner en side med opplysningene om brukeren.
+
+Opplysningene hentes fra databasen (backend/).
+"""
+
+import sys
+from pathlib import Path
+
+import flet as ft
+
+from hjem import MORK, ORANSJE
+
+# Gjør backend/ tilgjengelig når siden startes fra app-mappen.
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
+from backend import database as db  # noqa: E402
+
+# Ola (fra testdataene i backend/seed.py). Byttes ut når innloggingen kobles på (F14).
+STANDARD_BRUKER_ID = 1
+
+GRA_TEKST = "#777777"
+ROD = "#D92D20"
+BLA = "#2F6FED"
+BLA_BAKGRUNN = "#E6EEFF"
+GRA_BAKGRUNN = "#F1F1F1"
+
+ROLLENAVN = {"montor": "Montør", "kontor": "Kontor", "sjef": "Sjef"}
+
+
+def initialer(navn: str) -> str:
+    """«Ola Hansen» → «OH»"""
+    deler = navn.split()
+    return "".join(d[0] for d in deler[:2]).upper()
+
+
+def hent_profil(bruker_id: int) -> dict:
+    """Henter navn, telefon, rolle og firma fra databasen."""
+    bruker = db.hent_bruker_med_firma(bruker_id)
+    if bruker is None:
+        return {"navn": "Ukjent bruker", "telefon": "", "rolle": "", "firma": ""}
+    return {
+        "navn": bruker.navn,
+        "telefon": bruker.telefon or "",
+        "rolle": ROLLENAVN.get(bruker.rolle.value, bruker.rolle.value),
+        "firma": bruker.firma.navn if bruker.firma else "",
+    }
+
+
+# --- Byggeklosser ------------------------------------------------------------
+
+def avatar(navn: str) -> ft.Container:
+    """Rund, oransje sirkel med initialene."""
+    return ft.Container(
+        content=ft.Text(initialer(navn), size=26, color="white",
+                        weight=ft.FontWeight.BOLD),
+        width=72,
+        height=72,
+        shape=ft.BoxShape.CIRCLE,
+        alignment=ft.Alignment.CENTER,
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.TOP_CENTER,
+            end=ft.Alignment.BOTTOM_CENTER,
+            colors=[ORANSJE, "#EA6A10"],
+        ),
+    )
+
+
+def valg_kort(ikon, tittel: str, on_click, undertekst: str | None = None,
+              ikon_farge=MORK, ikon_bakgrunn=GRA_BAKGRUNN,
+              tekst_farge=MORK, pil: bool = True) -> ft.Container:
+    """Et hvitt kort med ikon, tekst og pil til høyre."""
+    tekster = [ft.Text(tittel, size=17, color=tekst_farge, weight=ft.FontWeight.W_600)]
+    if undertekst:
+        tekster.append(ft.Text(undertekst, size=14, color=GRA_TEKST))
+
+    return ft.Container(
+        content=ft.Row(
+            [
+                ft.Container(
+                    content=ft.Icon(ikon, color=ikon_farge, size=22),
+                    width=40,
+                    height=40,
+                    bgcolor=ikon_bakgrunn,
+                    border_radius=10,
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Column(tekster, spacing=2, expand=True),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#BBBBBB") if pil else ft.Container(),
+            ],
+            spacing=14,
+        ),
+        bgcolor="white",
+        padding=16,
+        border_radius=18,
+        on_click=on_click,
+    )
+
+
+def info_kort(etikett: str, verdi: str) -> ft.Container:
+    """Et hvitt kort med liten overskrift og verdi (brukes på Mine data)."""
+    return ft.Container(
+        content=ft.Column(
+            [
+                ft.Text(etikett.upper(), size=12, color=GRA_TEKST, weight=ft.FontWeight.W_600),
+                ft.Text(verdi, size=18, weight=ft.FontWeight.W_600),
+            ],
+            spacing=2,
+        ),
+        bgcolor="white",
+        padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+        border_radius=16,
+    )
+
+
+# --- Sidene ------------------------------------------------------------------
+
+def melding(e, tekst: str):
+    """Viser en kort melding nederst på skjermen."""
+    e.page.show_dialog(ft.SnackBar(ft.Text(tekst)))
+
+
+def profil_side(profil: dict, on_mine_data) -> ft.Column:
+    """Profil med navn, rolle, firma og valgene under."""
+    undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
+
+    return ft.Column(
+        [
+            ft.Row(
+                [
+                    avatar(profil["navn"]),
+                    ft.Column(
+                        [
+                            ft.Text(profil["navn"], size=26, weight=ft.FontWeight.BOLD),
+                            ft.Text(undertekst, size=15, color=GRA_TEKST),
+                        ],
+                        spacing=2,
+                        expand=True,
+                    ),
+                ],
+                spacing=16,
+            ),
+            ft.Container(height=6),
+            valg_kort(ft.Icons.VERIFIED_USER_OUTLINED, "Mine data", on_mine_data,
+                      undertekst="Se hva som lagres om deg",
+                      ikon_farge=BLA, ikon_bakgrunn=BLA_BAKGRUNN),
+            valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
+                      lambda e: melding(e, "Innstillinger kommer senere.")),
+            valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
+                      lambda e: melding(e, "Varsler kommer senere.")),
+            valg_kort(ft.Icons.LOGOUT, "Logg ut",
+                      lambda e: melding(e, "Innlogging kommer senere."),
+                      ikon_farge=ROD, tekst_farge=ROD, pil=False),
+        ],
+        spacing=12,
+    )
+
+
+def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
+    """Mine data – Profil: opplysningene som er lagret om brukeren."""
+    return ft.Column(
+        [
+            ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK, on_click=on_tilbake),
+            ft.Text("Profil", size=30, weight=ft.FontWeight.BOLD),
+            ft.Text("Lagres så lenge du er ansatt", size=15, color=GRA_TEKST),
+            info_kort("Navn", profil["navn"]),
+            info_kort("Telefon", profil["telefon"]),
+            info_kort("Rolle", profil["rolle"]),
+            info_kort("Firma", profil["firma"]),
+        ],
+        spacing=10,
+    )
+
+
+def bygg_profil(bruker_id: int = STANDARD_BRUKER_ID) -> ft.Container:
+    """
+    Hele Profil-delen. Bytter selv mellom Profil og Mine data,
+    så main.py bare trenger å vise den.
+    """
+    profil = hent_profil(bruker_id)
+    side = ft.Container()
+
+    def vis_profil(e=None):
+        side.content = profil_side(profil, on_mine_data=vis_mine_data)
+        if e:
+            side.update()
+
+    def vis_mine_data(e):
+        side.content = mine_data_side(profil, on_tilbake=vis_profil)
+        side.update()
+
+    vis_profil()
+    return side
