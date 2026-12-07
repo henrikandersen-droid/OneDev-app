@@ -8,6 +8,7 @@ from datetime import datetime
 
 import flet as ft
 
+from bilde import Bilde, bygg_bilder
 from hjem import BAKGRUNN, ORANSJE
 from job_service import JobService
 from jobbkort import bygg_jobbkort
@@ -65,8 +66,13 @@ def valg_boks(tekst: str, ikon, beskrivelse: str, on_click) -> ft.Container:
     )
 
 
-def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt) -> ft.Column:
-    """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg."""
+def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
+                     bilder: list[Bilde] | None = None) -> ft.Column:
+    """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg.
+    F13: bilder man tar eller velger havner i `bilder`, slik at de kan
+    sendes med registreringen etterpå."""
+    if bilder is None:
+        bilder = []
     return ft.Column(
         [
             ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
@@ -76,6 +82,9 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt) -> ft.Column:
             # t=tekst gjør at hver boks husker sitt eget valg
             *[valg_boks(tekst, ikon, beskrivelse, lambda e, t=tekst: on_valgt(t))
               for tekst, ikon, beskrivelse, _ in HENDELSER],
+            # F13: Bilde-knappen nederst, som i prototypen
+            ft.Container(height=10),
+            bygg_bilder(bilder),
         ],
         spacing=14,
     )
@@ -102,13 +111,16 @@ def main(page: ft.Page):
                           on_registrer=vis_hva_skjedde))
 
     def vis_hva_skjedde(jobb: Job):
+        bilder: list[Bilde] = []
         vis(bygg_hva_skjedde(jobb, on_tilbake=lambda: vis_jobbkort(jobb),
-                             on_valgt=lambda hendelse: valgt(jobb, hendelse)))
+                             on_valgt=lambda hendelse: valgt(jobb, hendelse, bilder),
+                             bilder=bilder))
 
-    def valgt(jobb: Job, hendelse: str):
+    def valgt(jobb: Job, hendelse: str, bilder: list[Bilde]):
         # Her åpnes F8 «Hva skjer videre?» når den er koblet på
         page.show_dialog(ft.SnackBar(
-            ft.Text(f"Valgt: {hendelse}. Neste skjerm (F8) kommer her.")
+            ft.Text(f"Valgt: {hendelse} med {len(bilder)} bilde(r). "
+                    "Neste skjerm (F8) kommer her.")
         ))
         vis_jobbkort(jobb)
 
@@ -117,4 +129,10 @@ def main(page: ft.Page):
 
 
 if __name__ == "__main__":
+    # Jobbene kommer fra databasen (F20): sørg for testjobber med dagens dato
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from backend.seed import ferske_testdata
+    ferske_testdata()
     ft.run(main)

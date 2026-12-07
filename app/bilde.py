@@ -1,18 +1,27 @@
 """F13 Legge til bilde.
-En «Bilde»-knapp som lar håndverkeren velge ett eller flere bilder
-(f.eks. av skaden eller det ferdige arbeidet) og se dem som små
-forhåndsvisninger før registreringen sendes.
+En «Bilde»-knapp der håndverkeren kan ta et bilde med kameraet eller
+velge fra galleriet (f.eks. av skaden eller det ferdige arbeidet),
+og se bildene som små forhåndsvisninger før registreringen sendes.
 
-Bildene lagres foreløpig bare i minnet (filsti), ikke sendt noe sted.
+Kameraet bruker flet-camera, som virker på Android, iOS og i nettleser
+(flet run --web). I vanlig PC-vindu kan man bare velge fra galleriet.
+Bildene lagres foreløpig bare i minnet, ikke sendt noe sted.
+
 Kan kjøres alene for testing:  python app/bilde.py
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import flet as ft
 
 from hjem import BAKGRUNN, MORK, ORANSJE
+
+try:
+    import flet_camera as ftc
+except ImportError:  # appen skal virke selv om pakken mangler
+    ftc = None
 
 TILLATTE_ENDELSER = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 MAKS_STORRELSE_MB = 10
@@ -22,8 +31,9 @@ MAKS_ANTALL = 5
 @dataclass
 class Bilde:
     navn: str
-    sti: str
+    sti: str | None  # filsti når bildet er valgt fra galleriet på PC
     storrelse: int  # bytes
+    data: bytes | None = None  # selve bildet når det er tatt med kameraet
 
 
 def sjekk_bilde(navn: str, storrelse: int) -> str | None:
@@ -42,7 +52,7 @@ def legg_til_bilder(bilder: list[Bilde], nye: list[Bilde]) -> list[str]:
         melding = sjekk_bilde(bilde.navn, bilde.storrelse)
         if melding:
             feil.append(melding)
-        elif any(b.sti == bilde.sti for b in bilder):
+        elif bilde.sti and any(b.sti == bilde.sti for b in bilder):
             continue  # samme bilde er valgt fra før
         elif len(bilder) >= MAKS_ANTALL:
             feil.append(f"Du kan legge til maks {MAKS_ANTALL} bilder")
@@ -51,6 +61,21 @@ def legg_til_bilder(bilder: list[Bilde], nye: list[Bilde]) -> list[str]:
             bilder.append(bilde)
     return feil
 
+
+def bilde_fra_kamera(data: bytes, naa: datetime | None = None) -> Bilde:
+    """Lager et Bilde av bytene kameraet returnerer."""
+    navn = f"bilde_{(naa or datetime.now()):%Y%m%d_%H%M%S}.jpg"
+    return Bilde(navn, None, len(data), data)
+
+
+def kamera_tilgjengelig(page: ft.Page) -> bool:
+    """Kameraet virker bare på mobil og i nettleser."""
+    return ftc is not None and (
+        page.web or page.platform in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
+    )
+
+
+# ---------- utseende ----------
 
 def bilde_knapp(antall: int, on_click) -> ft.Container:
     """Den hvite «Bilde»-knappen fra prototypen, med antall valgte bilder."""
@@ -87,8 +112,8 @@ def forhandsvisning(bilde: Bilde, on_fjern) -> ft.Stack:
     """Et lite bilde med et kryss for å fjerne det."""
     return ft.Stack(
         [
-            ft.Image(src=bilde.sti, width=72, height=72, fit=ft.BoxFit.COVER,
-                     border_radius=12),
+            ft.Image(src=bilde.data or bilde.sti, width=72, height=72,
+                     fit=ft.BoxFit.COVER, border_radius=12),
             ft.Container(
                 content=ft.Icon(ft.Icons.CLOSE, size=14, color="white"),
                 bgcolor=MORK, width=22, height=22, border_radius=11,
@@ -102,6 +127,82 @@ def forhandsvisning(bilde: Bilde, on_fjern) -> ft.Stack:
     )
 
 
+def valg_meny(kamera_ok: bool, on_kamera, on_galleri) -> ft.BottomSheet:
+    """Menyen som kommer opp når man trykker «Bilde»."""
+    return ft.BottomSheet(
+        content=ft.Container(
+            content=ft.Column(
+                [
+                    ft.ListTile(
+                        leading=ft.Icon(ft.Icons.PHOTO_CAMERA, color=ORANSJE),
+                        title=ft.Text("Ta bilde", weight=ft.FontWeight.BOLD),
+                        subtitle=None if kamera_ok else ft.Text(
+                            "Kamera virker på mobil og i nettleser"),
+                        disabled=not kamera_ok,
+                        on_click=on_kamera,
+                    ),
+                    ft.ListTile(
+                        leading=ft.Icon(ft.Icons.PHOTO_LIBRARY, color=ORANSJE),
+                        title=ft.Text("Velg fra galleriet", weight=ft.FontWeight.BOLD),
+                        on_click=on_galleri,
+                    ),
+                ],
+                tight=True,
+            ),
+            padding=ft.Padding.symmetric(vertical=10),
+        ),
+    )
+
+
+# ---------- logikk på skjermen ----------
+
+async def apne_kamera(page: ft.Page, on_tatt):
+    """Viser kameraet i et vindu. on_tatt(Bilde) kalles når bildet er tatt."""
+    kamera = ftc.Camera(expand=True)
+    melding = ft.Text("", color="#B42318")
+
+    def lukk(e=None):
+        page.pop_dialog()
+
+    async def ta_bilde(e):
+        try:
+            data = await kamera.take_picture()
+        except Exception:
+            melding.value = "Klarte ikke å ta bildet. Prøv igjen."
+            melding.update()
+            return
+        lukk()
+        on_tatt(bilde_fra_kamera(data))
+
+    page.show_dialog(ft.AlertDialog(
+        modal=True,
+        title=ft.Text("Ta bilde"),
+        content=ft.Column(
+            [ft.Container(kamera, width=320, height=420, border_radius=18,
+                          bgcolor=MORK, clip_behavior=ft.ClipBehavior.HARD_EDGE),
+             melding],
+            tight=True,
+        ),
+        actions=[
+            ft.TextButton("Avbryt", on_click=lukk),
+            ft.Button("Ta bilde", icon=ft.Icons.CAMERA, bgcolor=ORANSJE,
+                      color=MORK, on_click=ta_bilde),
+        ],
+    ))
+
+    try:
+        kameraer = await kamera.get_available_cameras()
+        if not kameraer:
+            raise RuntimeError("ingen kamera")
+        # Bruk kameraet på baksiden av telefonen hvis det finnes
+        bak = next((k for k in kameraer
+                    if k.lens_direction == ftc.CameraLensDirection.BACK), kameraer[0])
+        await kamera.initialize(bak, ftc.ResolutionPreset.HIGH, enable_audio=False)
+    except Exception:
+        melding.value = "Fant ikke noe kamera, eller appen fikk ikke tilgang."
+        melding.update()
+
+
 def bygg_bilder(bilder: list[Bilde], on_endret=None) -> ft.Column:
     """Bilde-knapp + forhåndsvisninger. `bilder` oppdateres direkte."""
     seksjon = ft.Column(spacing=10)
@@ -109,7 +210,7 @@ def bygg_bilder(bilder: list[Bilde], on_endret=None) -> ft.Column:
 
     def tegn():
         seksjon.controls = [
-            ft.Row([bilde_knapp(len(bilder), velg),
+            ft.Row([bilde_knapp(len(bilder), vis_meny),
                     *[forhandsvisning(b, fjern) for b in bilder]],
                    spacing=10, wrap=True),
             feilmelding,
@@ -121,24 +222,35 @@ def bygg_bilder(bilder: list[Bilde], on_endret=None) -> ft.Column:
         if on_endret:
             on_endret(bilder)
 
+    def legg_til(nye: list[Bilde]):
+        feil = legg_til_bilder(bilder, nye)
+        feilmelding.value = "\n".join(feil)
+        feilmelding.visible = bool(feil)
+        oppdater()
+
     def fjern(bilde: Bilde):
         bilder.remove(bilde)
         feilmelding.visible = False
         oppdater()
 
-    async def velg(e):
+    async def fra_galleri(e):
+        seksjon.page.pop_dialog()
         filer = await ft.FilePicker().pick_files(
             dialog_title="Velg bilde",
             file_type=ft.FilePickerFileType.IMAGE,
             allow_multiple=True,
+            with_data=seksjon.page.web,  # i nettleser finnes ingen filsti
         )
-        if not filer:
-            return  # brukeren avbrøt
-        nye = [Bilde(f.name, f.path, f.size) for f in filer if f.path]
-        feil = legg_til_bilder(bilder, nye)
-        feilmelding.value = "\n".join(feil)
-        feilmelding.visible = bool(feil)
-        oppdater()
+        if filer:  # tom liste = brukeren avbrøt
+            legg_til([Bilde(f.name, f.path, f.size, f.bytes) for f in filer])
+
+    async def fra_kamera(e):
+        seksjon.page.pop_dialog()
+        await apne_kamera(seksjon.page, lambda b: legg_til([b]))
+
+    def vis_meny(e):
+        page = seksjon.page
+        page.show_dialog(valg_meny(kamera_tilgjengelig(page), fra_kamera, fra_galleri))
 
     tegn()
     return seksjon
@@ -154,7 +266,7 @@ def main(page: ft.Page):
     bilder: list[Bilde] = []
     page.add(
         ft.Text("Legg til bilde", size=30, weight=ft.FontWeight.BOLD),
-        ft.Text("Ta med bilde av skaden eller det ferdige arbeidet.",
+        ft.Text("Ta bilde av skaden eller det ferdige arbeidet.",
                 size=16, color="#777777"),
         bygg_bilder(bilder, on_endret=lambda b: print(f"{len(b)} bilde(r) valgt")),
     )
