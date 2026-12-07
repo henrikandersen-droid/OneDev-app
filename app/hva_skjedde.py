@@ -1,7 +1,8 @@
 """F7 Velge hva som skjedde.
 Brukeren trykker på Ferdig, Ikke hjemme eller Ring tilbake.
 Ett trykk holder: valget sendes rett videre til neste skjerm
-(F8 «Hva skjer videre?»), så hele registreringen holder seg på maks 4 trykk."""
+(F8 «Hva skjer videre?»), så hele registreringen holder seg på maks 4 trykk.
+Nederst kan man i tillegg holde inne for å snakke, eller skrive (valgfritt)."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,6 +13,7 @@ from hjem import BAKGRUNN, ORANSJE
 from job_service import JobService
 from jobbkort import bygg_jobbkort
 from models import Job
+from notat import Notat, bygg_notat
 
 # Valg: (tekst, ikon, beskrivelse, ny status på jobben)
 HENDELSER = [
@@ -65,8 +67,13 @@ def valg_boks(tekst: str, ikon, beskrivelse: str, on_click) -> ft.Container:
     )
 
 
-def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt) -> ft.Column:
-    """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg."""
+def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
+                     notat: Notat | None = None) -> ft.Column:
+    """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg.
+    Talemelding eller tekst havner i `notat`, så den kan sendes med
+    registreringen etterpå."""
+    if notat is None:
+        notat = Notat()
     return ft.Column(
         [
             ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
@@ -76,6 +83,11 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt) -> ft.Column:
             # t=tekst gjør at hver boks husker sitt eget valg
             *[valg_boks(tekst, ikon, beskrivelse, lambda e, t=tekst: on_valgt(t))
               for tekst, ikon, beskrivelse, _ in HENDELSER],
+            # Tale eller tekst nederst, som i prototypen (valgfritt)
+            ft.Container(height=10),
+            ft.Text("Vil du si eller skrive mer? Gjør det før du velger over.",
+                    size=14, color="#777777"),
+            bygg_notat(notat),
         ],
         spacing=14,
     )
@@ -102,13 +114,21 @@ def main(page: ft.Page):
                           on_registrer=vis_hva_skjedde))
 
     def vis_hva_skjedde(jobb: Job):
+        notat = Notat()
         vis(bygg_hva_skjedde(jobb, on_tilbake=lambda: vis_jobbkort(jobb),
-                             on_valgt=lambda hendelse: valgt(jobb, hendelse)))
+                             on_valgt=lambda hendelse: valgt(jobb, hendelse, notat),
+                             notat=notat))
 
-    def valgt(jobb: Job, hendelse: str):
+    def valgt(jobb: Job, hendelse: str, notat: Notat):
         # Her åpnes F8 «Hva skjer videre?» når den er koblet på
+        ekstra = []
+        if notat.talemelding:
+            ekstra.append("talemelding")
+        if notat.tekst.strip():
+            ekstra.append("tekst")
+        med = f" med {' og '.join(ekstra)}" if ekstra else ""
         page.show_dialog(ft.SnackBar(
-            ft.Text(f"Valgt: {hendelse}. Neste skjerm (F8) kommer her.")
+            ft.Text(f"Valgt: {hendelse}{med}. Neste skjerm (F8) kommer her.")
         ))
         vis_jobbkort(jobb)
 

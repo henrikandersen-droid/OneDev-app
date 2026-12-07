@@ -9,6 +9,7 @@ import flet as ft  # noqa: E402
 
 from hva_skjedde import bygg_hva_skjedde, registrer_hendelse  # noqa: E402
 from models import Job  # noqa: E402
+from notat import Notat  # noqa: E402
 
 
 def lag_jobb(status: str = "pågår") -> Job:
@@ -65,6 +66,19 @@ class TestHvaSkjeddeSkjerm(unittest.TestCase):
         skjerm = bygg_hva_skjedde(jobb, lambda: None, lambda h: None)
         valg_bokser(skjerm)[0].on_click(None)
         self.assertEqual(jobb.status, "pågår")
+
+    def test_tale_og_skriv_er_nederst_pa_skjermen(self):
+        skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None)
+        nederst = skjerm.controls[-1]
+        self.assertIsInstance(nederst, ft.Column)
+        rad = nederst.controls[0]
+        self.assertIsInstance(rad.controls[1], ft.GestureDetector)  # hold inne
+
+    def test_notatet_som_sendes_inn_brukes(self):
+        notat = Notat(tekst="Ringte på to ganger")
+        skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None, notat)
+        felt = [c for c in skjerm.controls[-1].controls if isinstance(c, ft.TextField)]
+        self.assertEqual(felt[0].value, "Ringte på to ganger")
 
 
 if __name__ == "__main__":
