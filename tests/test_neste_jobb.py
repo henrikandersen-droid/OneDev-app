@@ -21,7 +21,10 @@ def kl(t: int, m: int = 0) -> datetime:
 
 class TestNesteJobb(unittest.TestCase):
     def test_testdata_gir_jobben_som_pagar(self):
-        self.assertEqual(JobService().hent_neste_jobb().id, "J-102")
+                # Jobbene hentes nå fra databasen, så testdataene må finnes først.
+        from backend.seed import ferske_testdata
+        ferske_testdata()
+        self.assertEqual(JobService().hent_neste_jobb().kunde, "Per Hansen")
 
     def test_tar_forste_ikke_ferdige_etter_tid(self):
         t = lag_tjeneste(
