@@ -118,8 +118,10 @@ def talemelding_rad(notat: Notat, on_fjern) -> ft.Container:
 
 # ---------- logikk ----------
 
-def bygg_notat(notat: Notat, on_endret=None) -> ft.Column:
-    """Skriv-knapp, mikrofonknapp og eventuell talemelding. `notat` oppdateres direkte."""
+def bygg_notat(notat: Notat, on_endret=None,
+               foran: ft.Control | None = None) -> ft.Column:
+    """Skriv-knapp, mikrofonknapp og eventuell talemelding. `notat` oppdateres direkte.
+    `foran` legges først i samme rad (brukes til Bilde-knappen)."""
     seksjon = ft.Column(spacing=10,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     tilstand = {"skriver": bool(notat.tekst), "lytter": False, "start": 0.0,
@@ -156,7 +158,8 @@ def bygg_notat(notat: Notat, on_endret=None) -> ft.Column:
         melding.visible = bool(tekst)
 
     def tegn():
-        rad = [skriv_knapp(tilstand["skriver"], bytt_skriv),
+        rad = [*([foran] if foran is not None else []),
+               skriv_knapp(tilstand["skriver"], bytt_skriv),
                ft.GestureDetector(content=mikrofon, expand=True,
                                   mouse_cursor=ft.MouseCursor.CLICK,
                                   on_long_press_start=start_opptak,

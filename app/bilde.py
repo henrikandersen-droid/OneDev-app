@@ -203,22 +203,30 @@ async def apne_kamera(page: ft.Page, on_tatt):
         melding.update()
 
 
-def bygg_bilder(bilder: list[Bilde], on_endret=None) -> ft.Column:
-    """Bilde-knapp + forhåndsvisninger. `bilder` oppdateres direkte."""
+def bygg_bilder(bilder: list[Bilde], on_endret=None,
+                knapp_plass: ft.Container | None = None) -> ft.Column:
+    """Bilde-knapp + forhåndsvisninger. `bilder` oppdateres direkte.
+    Med `knapp_plass` tegnes knappen der i stedet (f.eks. ved siden av
+    Skriv og mikrofonen), og seksjonen viser bare bildene."""
     seksjon = ft.Column(spacing=10)
     feilmelding = ft.Text("", size=14, color="#B42318", visible=False)
 
     def tegn():
-        seksjon.controls = [
-            ft.Row([bilde_knapp(len(bilder), vis_meny),
-                    *[forhandsvisning(b, fjern) for b in bilder]],
-                   spacing=10, wrap=True),
-            feilmelding,
-        ]
+        knapp = bilde_knapp(len(bilder), vis_meny)
+        forhandsvisninger = [forhandsvisning(b, fjern) for b in bilder]
+        if knapp_plass is not None:
+            knapp_plass.content = knapp
+            rad = ft.Row(forhandsvisninger, spacing=10, wrap=True,
+                         visible=bool(bilder))
+        else:
+            rad = ft.Row([knapp, *forhandsvisninger], spacing=10, wrap=True)
+        seksjon.controls = [rad, feilmelding]
 
     def oppdater():
         tegn()
         seksjon.update()
+        if knapp_plass is not None:
+            knapp_plass.update()
         if on_endret:
             on_endret(bilder)
 

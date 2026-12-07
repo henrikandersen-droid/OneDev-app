@@ -17,6 +17,14 @@ def lag_jobb(status: str = "pågår") -> Job:
                datetime.combine(date.today(), time(10)), "Service", status)
 
 
+def notat_seksjon(skjerm: ft.Column) -> ft.Column:
+    """Seksjonen med Skriv og mikrofonen (hold inne)."""
+    return next(c for c in skjerm.controls if isinstance(c, ft.Column)
+                and c.controls and isinstance(c.controls[0], ft.Row)
+                and any(isinstance(k, ft.GestureDetector)
+                        for k in c.controls[0].controls))
+
+
 def valg_bokser(skjerm: ft.Column) -> list[ft.Container]:
     return [c for c in skjerm.controls if isinstance(c, ft.Container) and c.data]
 
@@ -67,17 +75,17 @@ class TestHvaSkjeddeSkjerm(unittest.TestCase):
         valg_bokser(skjerm)[0].on_click(None)
         self.assertEqual(jobb.status, "pågår")
 
-    def test_tale_og_skriv_er_nederst_pa_skjermen(self):
+    def test_tale_og_skriv_er_under_valgene(self):
         skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None)
-        nederst = skjerm.controls[-1]
-        self.assertIsInstance(nederst, ft.Column)
-        rad = nederst.controls[0]
-        self.assertIsInstance(rad.controls[1], ft.GestureDetector)  # hold inne
+        seksjon = notat_seksjon(skjerm)
+        siste_valg = valg_bokser(skjerm)[-1]
+        self.assertGreater(skjerm.controls.index(seksjon),
+                           skjerm.controls.index(siste_valg))
 
     def test_notatet_som_sendes_inn_brukes(self):
         notat = Notat(tekst="Ringte på to ganger")
         skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None, notat=notat)
-        felt = [c for c in skjerm.controls[-1].controls if isinstance(c, ft.TextField)]
+        felt = [c for c in notat_seksjon(skjerm).controls if isinstance(c, ft.TextField)]
         self.assertEqual(felt[0].value, "Ringte på to ganger")
 
 

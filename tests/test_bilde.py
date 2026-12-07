@@ -110,8 +110,9 @@ class TestSkjerm(unittest.TestCase):
                    datetime.combine(date.today(), time(10)), "Service", "pågår")
         skjerm = bygg_hva_skjedde(jobb, lambda: None, lambda h: None)
         seksjoner = [c for c in skjerm.controls if isinstance(c, ft.Column)]
-        self.assertEqual(len(seksjoner), 2)  # bilder, så tale/skriv
-        knapp = seksjoner[0].controls[0].controls[0]
+        self.assertEqual(len(seksjoner), 2)  # tale/skriv, så bildene
+        # Bilde-knappen står først i raden med Skriv og mikrofonen
+        knapp = seksjoner[0].controls[0].controls[0].content
         self.assertIn("Bilde", [c.value for c in knapp.content.controls
                                 if hasattr(c, "value")])
 

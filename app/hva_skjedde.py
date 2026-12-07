@@ -78,6 +78,8 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
         bilder = []
     if notat is None:
         notat = Notat()
+    # Bilde, Skriv og mikrofon på samme rad, som i prototypen
+    bilde_plass = ft.Container()
     return ft.Column(
         [
             ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
@@ -91,8 +93,8 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
             ft.Container(height=10),
             ft.Text("Vil du legge til bilde, si eller skrive mer? Gjør det før du velger over.",
                     size=14, color="#777777"),
-            bygg_bilder(bilder),
-            bygg_notat(notat),
+            bygg_notat(notat, foran=bilde_plass),
+            bygg_bilder(bilder, knapp_plass=bilde_plass),
         ],
         spacing=14,
     )
