@@ -10,6 +10,7 @@ from hjem import BAKGRUNN, bygg_hjem
 from models import Job
 from dagens_jobber import bygg_dagens_jobber
 from job_service import JobService
+from svar_fra_kontoret import bygg_svar_fra_kontoret
 from jobbkort import bygg_jobbkort
 from meny import bygg_meny
 from profil import bygg_profil
@@ -51,7 +52,7 @@ def main(page: ft.Page):
                 innhold.content = lag_jobbkort(neste, tilbake_til="hjem")
 
         elif side == "hendelser":
-            innhold.content = plassholder("Hendelser", "Her kommer dagens registreringer.")
+            innhold.content = bygg_svar_fra_kontoret()
 
         elif side == "profil":
             innhold.content = bygg_profil()
