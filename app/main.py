@@ -12,16 +12,16 @@ from dagens_jobber import bygg_dagens_jobber
 from job_service import JobService
 from jobbkort import bygg_jobbkort
 from meny import bygg_meny
+from profil import bygg_profil
 
 def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
         [
-            ft.Text(tittel, size=26, width=ft.FontWeight.Bold),
+            ft.Text(tittel, size=26, width=ft.FontWeight.BOLD),
             ft.Text(tekst, size=16, color="#777777"),
         ],
         spacing=8,
     )
-
 
 def main(page: ft.Page):
     page.title = "OneDev Felt"
@@ -54,7 +54,7 @@ def main(page: ft.Page):
             innhold.content = plassholder("Hendelser", "Her kommer dagens registreringer.")
 
         elif side == "profil":
-            innhold.content = plassholder("Profil", "Ola Hansen · Montør")
+            innhold.content = bygg_profil()
 
         meny.content = bygg_meny(side, vis)
         page.update()
@@ -76,11 +76,9 @@ def main(page: ft.Page):
     def registrer(jobb: Job):
         # F7: her skal man velge hva som skjedde. Til da vises en kort melding.
         page.show_dialog(ft.SnackBar(
-            ft.Text(f"Registrering for {jobb.kunde} kommer i F7.")      
-            
+            ft.Text(f"Registrering for {jobb.kunde} kommer i F7.")        
         ))
         
-    
     page.add(ft.Column([innhold, meny], expand=True, spacing=0))
     vis("hjem")
 
