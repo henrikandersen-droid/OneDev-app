@@ -15,9 +15,7 @@ from hjem import MORK, ORANSJE
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db  # noqa: E402
-
-# Ola (fra testdataene i backend/seed.py). Byttes ut når innloggingen kobles på (F14).
-STANDARD_BRUKER_ID = 1
+from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
 
 GRA_TEKST = "#777777"
 ROD = "#D92D20"
@@ -149,7 +147,7 @@ def profil_side(profil: dict, on_mine_data) -> ft.Column:
             valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
                       lambda e: melding(e, "Varsler kommer senere.")),
             valg_kort(ft.Icons.LOGOUT, "Logg ut",
-                      lambda e: melding(e, "Innlogging kommer senere."),
+                      lambda e: logg_ut(e.page),
                       ikon_farge=ROD, tekst_farge=ROD, pil=False),
         ],
         spacing=12,
@@ -172,12 +170,12 @@ def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
     )
 
 
-def bygg_profil(bruker_id: int = STANDARD_BRUKER_ID) -> ft.Container:
+def bygg_profil(bruker_id: int | None = None) -> ft.Container:
     """
     Hele Profil-delen. Bytter selv mellom Profil og Mine data,
     så main.py bare trenger å vise den.
     """
-    profil = hent_profil(bruker_id)
+    profil = hent_profil(bruker_id or innlogget_bruker_id())   # den som er logget inn (F14)
     side = ft.Container()
 
     def vis_profil(e=None):
