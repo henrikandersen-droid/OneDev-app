@@ -2,12 +2,17 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from datetime import datetime
 import sqlite3
+from pathlib import Path
 
 app = FastAPI(title="OneDevOS API")
 
+# Databasen ligger alltid ved siden av api.py, uansett hvilken mappe API-et startes fra.
+# Da finner API-et de samme registreringene igjen etter omstart.
+DB_FIL = Path(__file__).resolve().parent / "onedevos.db"
+
 
 def opprett_database():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     peker.execute("""
@@ -26,7 +31,7 @@ def opprett_database():
     tilkobling.close()
 
 def opprett_henvendelse_database():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     peker.execute("""
@@ -66,7 +71,7 @@ def hjem():
 
 @app.post("/registreringer")
 def opprett_registrering(registrering: Jobbregistrering):
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     opprettet = datetime.now().isoformat()
@@ -104,7 +109,7 @@ def opprett_registrering(registrering: Jobbregistrering):
 
 @app.get("/registreringer")
 def hent_registreringer():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     tilkobling.row_factory = sqlite3.Row
     peker = tilkobling.cursor()
 
@@ -117,7 +122,7 @@ def hent_registreringer():
 
 @app.post("/henvendelser")
 def opprett_henvendelse(henvendelse: NyHenvendelse):
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     opprettet = datetime.now().isoformat()
@@ -154,7 +159,7 @@ def opprett_henvendelse(henvendelse: NyHenvendelse):
 
 @app.get("/henvendelser")
 def hent_henvendelser():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     tilkobling.row_factory = sqlite3.Row
     peker = tilkobling.cursor()
 
