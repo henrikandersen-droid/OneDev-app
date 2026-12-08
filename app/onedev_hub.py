@@ -14,6 +14,7 @@ from jobbkort import bygg_jobbkort
 from meny import bygg_meny
 from profil import bygg_profil
 from registrering_flyt import bygg_registrering
+from kalde_henvendelser import bygg_kald_varsel
 
 TELEFON_BREDDE = 390
 TELEFON_HOYDE = 720
@@ -142,6 +143,7 @@ def bygg_kontorstatus():
         [
             ft.Text("Kontorstatus", size=24, weight=ft.FontWeight.BOLD),
             ft.Text("Dagens jobber " + date.today().strftime("%d.%m.%Y")),
+            bygg_kald_varsel(),          # F24
             tall,
             liste,
         ],
