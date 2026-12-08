@@ -196,6 +196,26 @@ def hent_hendelser(bruker_id: int, dato: date | None = None) -> list[Registrerin
 # ---------------------------------------------------------------------------
 # Kontor
 # ---------------------------------------------------------------------------
+def hent_apne_oppfolginger(firma_id: int) -> list[Jobb]:
+    """Jobber i firmaet som venter på oppfølging fra kontoret (alle datoer)."""
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .join(Bruker, Jobb.montor_id == Bruker.id)
+            .where(Bruker.firma_id == firma_id, Jobb.status == JobbStatus.OPPFOLGING)
+            .options(selectinload(Jobb.kunde), selectinload(Jobb.registreringer))
+        )
+        return list(s.exec(sporring).all())
+
+
+def marker_fulgt_opp(jobb_id: int) -> None:
+    """Kontoret har fulgt opp. Endrer bare jobber som faktisk venter på oppfølging."""
+    with ny_session() as s:
+        jobb = s.get(Jobb, jobb_id)
+        if jobb is not None and jobb.status == JobbStatus.OPPFOLGING:
+            jobb.status = JobbStatus.REGISTRERT
+            s.add(jobb)
+            s.commit()
 
 def hent_kontorstatus(firma_id: int, dato: date | None = None) -> list[Jobb]:
     """Alle jobbene i firmaet for en dag - det kontoret ser."""
