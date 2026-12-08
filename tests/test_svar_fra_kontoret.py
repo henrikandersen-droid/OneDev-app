@@ -64,6 +64,15 @@ class TestSvarFraKontoret(unittest.TestCase):
         self.assertEqual(svar.tekst, "Ny tid er booket")
         self.assertEqual(registrering.jobb.kunde.navn, "Testkunde AS")
 
+    def test_nytt_svar_er_ulest_til_montoren_har_sett_det(self):
+        svar = db.lagre_kontor_svar(self.reg_id, "Ny tid er booket")
+        self.assertFalse(svar.lest)
+
+        db.marker_svar_som_lest([svar.id])
+
+        lagret, _ = db.hent_svar_til_montor(self.bruker_id)[0]
+        self.assertTrue(lagret.lest)
+
     def test_tomt_svar_gir_400(self):
         with TestClient(api.app) as klient:
             svar = klient.post(f"/registreringer/{self.reg_id}/svar", json={"tekst": "  "})

@@ -266,6 +266,17 @@ def hent_svar_til_montor(bruker_id: int) -> list[tuple[KontorSvar, Registrering]
         return list(s.exec(sporring).all())
 
 
+def marker_svar_som_lest(svar_ider: list[int]) -> None:
+    """Montøren har sett disse svarene, så de vises ikke som nye lenger."""
+    with ny_session() as s:
+        for svar_id in svar_ider:
+            svar = s.get(KontorSvar, svar_id)
+            if svar is not None and not svar.lest:
+                svar.lest = True
+                s.add(svar)
+        s.commit()
+
+
 # ---------------------------------------------------------------------------
 # Hjelpefunksjoner
 # ---------------------------------------------------------------------------

@@ -136,3 +136,4 @@ class KontorSvar(SQLModel, table=True):
     registrering_id: int = Field(foreign_key="registrering.id", index=True)  # svaret gjelder denne registreringen
     tekst: str                         # f.eks. «Ny tid er booket»
     tidspunkt: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))
+    lest: bool = False                 # blir True når montøren har sett svaret
