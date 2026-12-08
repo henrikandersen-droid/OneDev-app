@@ -24,12 +24,16 @@ beskjed. Kontoret ser registreringen i hub.py.
 import json
 import time
 import urllib.request
+from datetime import datetime, time as klokkeslett, timedelta, timezone
 from urllib.error import URLError
 
 import flet as ft
 
 from job_service import JobService
 from models import Job
+from backend import database as db
+from backend.models import HvaSkjedde, Videre
+from job_service import STANDARD_MONTOR_ID
 
 # Valgene håndverkeren kan gjøre (tekst, ikon). Endre her hvis dere vil ha andre valg.
 HVA_SKJEDDE = [("Ferdig", "✅"), ("Ikke hjemme", "🚪"), ("Ring tilbake", "📞")]
@@ -88,6 +92,32 @@ def send_til_kontoret(registrering: dict) -> bool:
     except (URLError, OSError) as feil:  # API-et kjører ikke, eller svarte med feil
         print("Kunne ikke sende registrering:", feil)
         return False
+
+# F9: knappetekstene i appen -> verdiene databasen bruker
+TIL_HVA_SKJEDDE = {"Ferdig": HvaSkjedde.FERDIG, "Ikke hjemme": HvaSkjedde.IKKE_HJEMME,
+                   "Ring tilbake": HvaSkjedde.RING_TILBAKE}
+TIL_VIDERE = {"Ring fredag": Videre.RING_KUNDEN, "Ny avtale": Videre.NY_AVTALE,
+              "Ingenting mer": Videre.INGENTING_MER}
+
+
+def neste_fredag_kl_9() -> datetime:
+    """Fristen for «Ring fredag» (brukes av F24). Lagres i UTC, som resten av backend."""
+    idag = datetime.now()
+    dager = (4 - idag.weekday()) % 7 or 7          # 4 = fredag. Er det fredag i dag: neste uke
+    fredag = datetime.combine(idag.date() + timedelta(days=dager), klokkeslett(9))
+    return fredag.astimezone().astimezone(timezone.utc)
+
+
+def lagre_lokalt(jobb: Job, hva_skjedde: str, neste_steg: str, sekunder: float):
+    """F9: Lagrer registreringen i databasen. Kaster feil hvis det ikke gikk."""
+    return db.lagre_registrering(
+        jobb_id=int(jobb.id.removeprefix("J-")),       # "J-3" -> 3
+        bruker_id=STANDARD_MONTOR_ID,
+        hva_skjedde=TIL_HVA_SKJEDDE[hva_skjedde],
+        videre=TIL_VIDERE[neste_steg],
+        videre_tidspunkt=neste_fredag_kl_9() if neste_steg == "Ring fredag" else None,
+        sekunder_brukt=max(1, round(sekunder)),
+    )
 
 
 # ---------- byggeklosser som ligner prototypen ----------
@@ -245,11 +275,21 @@ def vis_velg_neste_steg(page: ft.Page):
     def registrer():
         trykk()  # trykk 4
         sekunder = time.monotonic() - (tilstand["registrer_trykket"] or time.monotonic())
-        tilstand["registrerte"].add(tilstand["jobb"].id)
-        registrering = lag_registrering(tilstand["jobb"], tilstand["hva_skjedde"],
-                                        tilstand["neste_steg"])
-        # Vis grønn hake med en gang, og send til kontoret i bakgrunnen.
-        # (Før ventet knappen på svaret fra serveren, så det føltes som om trykket ikke virket.)
+        jobb = tilstand["jobb"]
+
+        # F9: lagre først – den grønne haken vises bare hvis lagringen lyktes
+        try:
+            reg = lagre_lokalt(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"], sekunder)
+        except Exception as feil:
+            print("Lagring feilet:", type(feil).__name__)   # ingen kundedata i loggen
+            tilstand["antall_trykk"] -= 1                     # trykket telles ikke
+            page.show_dialog(ft.SnackBar(ft.Text("Kunne ikke lagre. Prøv igjen."),
+                                        bgcolor=ROED))
+            return
+
+        tilstand["reg_id"] = reg.id                           # F10 trenger denne for «Angre»
+        tilstand["registrerte"].add(jobb.id)
+        registrering = lag_registrering(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"])
         status = vis_ferdig(registrering, sekunder)
 
         def send():
@@ -263,7 +303,7 @@ def vis_velg_neste_steg(page: ft.Page):
 
     # ---------- skjerm 4: grønn hake ----------
     def vis_ferdig(data, sekunder):
-        status = ft.Text("Sender til kontoret …", size=16, color=MUTED,
+        status = ft.Text("Lagret · sender til kontoret …", size=16, color=MUTED,
                          text_align=ft.TextAlign.CENTER)
 
         def start_på_nytt(e):
