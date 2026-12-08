@@ -1,23 +1,28 @@
 """F25: Vise feltappen i OneDev-huben.
 Huben samler appene på ett sted med meny til venstre.
-Feltappen vises i en telefonramme med de samme skjermene som main.py
-(F4 hjem, F1 dagsplan, F6 jobbkort, F38 meny)."""
+Feltappen vises i en telefonramme med de samme skjermene som main.py."""
 import json
 import urllib.request
 from datetime import date
 
 import flet as ft
 
-from job_service import JobService  # gjør også backend/ tilgjengelig
+from job_service import JobService
 from dagens_jobber import bygg_dagens_jobber
 from hjem import BAKGRUNN, MORK, bygg_hjem
 from jobbkort import bygg_jobbkort
 from meny import bygg_meny
+from profil import bygg_profil
+from registrering_flyt import bygg_registrering
 
 TELEFON_BREDDE = 390
 TELEFON_HOYDE = 720
 API_URL = "http://127.0.0.1:8000/registreringer"
-STATUS_FARGER = {"planlagt": "#DCE6F1", "pågår": "#FFF0CC", "ferdig": "#D9F2E3"}
+STATUS_FARGER = {
+    "planlagt": "#DCE6F1",
+    "pågår": "#FFF0CC",
+    "ferdig": "#D9F2E3",
+}
 
 
 def plassholder(tittel, tekst):
@@ -30,7 +35,6 @@ def plassholder(tittel, tekst):
 # ---------- Feltappen (F25) ----------
 
 def bygg_feltapp(page):
-    """Feltappen i en telefonramme. Samme flyt som main.py, men inne i huben."""
     innhold = ft.Container(expand=True, padding=16)
     meny = ft.Container()
     valgt = {"side": "hjem"}
@@ -43,8 +47,12 @@ def bygg_feltapp(page):
             innhold.content = bygg_dagens_jobber(apne_jobb)
         elif side == "registrer":
             neste = JobService().hent_neste_jobb()
-            innhold.content = (plassholder("Registrer", "Ingen jobber i dag.")
-                               if neste is None else lag_jobbkort(neste, "hjem"))
+            if neste is None:
+                innhold.content = plassholder("Registrer", "Ingen jobber i dag.")
+            else:
+                innhold.content = lag_jobbkort(neste, "hjem")
+        elif side == "profil":
+            innhold.content = bygg_profil()
         else:
             innhold.content = plassholder(side.capitalize(), "Kommer senere.")
         meny.content = bygg_meny(side, vis)
@@ -53,37 +61,48 @@ def bygg_feltapp(page):
     def lag_jobbkort(jobb, tilbake_til):
         jobber = JobService().hent_dagens_jobber()
         nummer = jobber.index(jobb) + 1 if jobb in jobber else 0
-        return bygg_jobbkort(jobb, nummer, len(jobber),
-                             on_tilbake=lambda: vis(tilbake_til),
-                             on_registrer=registrer)
+        return bygg_jobbkort(
+            jobb, nummer, len(jobber),
+            on_tilbake=lambda: vis(tilbake_til),
+            on_registrer=registrer,
+        )
 
     def apne_jobb(jobb):
         innhold.content = lag_jobbkort(jobb, valgt["side"])
         page.update()
 
     def registrer(jobb):
-        page.show_dialog(ft.SnackBar(ft.Text(f"Registrering for {jobb.kunde} kommer i F7.")))
+        innhold.content = bygg_registrering(
+            page, jobb,
+            on_avbryt=lambda: apne_jobb(jobb),
+            on_ferdig=lambda: vis("hjem"),
+        )
+        page.update()
 
-    # startskjerm uten page.update(), siden rammen ikke er vist ennå
     innhold.content = bygg_hjem("Ola", apne_jobb)
     meny.content = bygg_meny("hjem", vis)
 
-    return ft.Column([
-        ft.Text("Feltappen", size=24, weight=ft.FontWeight.BOLD, color="#183153"),
-        ft.Text("Slik montøren ser appen på telefonen.", color="#526174"),
-        ft.Container(
-            content=ft.Column([innhold, meny], expand=True, spacing=0),
-            width=TELEFON_BREDDE,
-            height=TELEFON_HOYDE,
-            bgcolor=BAKGRUNN,
-            border=ft.Border.all(8, MORK),
-            border_radius=36,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        ),
-    ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+    telefon = ft.Container(
+        content=ft.Column([innhold, meny], expand=True, spacing=0),
+        width=TELEFON_BREDDE,
+        height=TELEFON_HOYDE,
+        bgcolor=BAKGRUNN,
+        border=ft.Border.all(8, MORK),
+        border_radius=36,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+    )
+
+    return ft.Column(
+        [
+            ft.Text("Feltappen", size=24, weight=ft.FontWeight.BOLD),
+            ft.Text("Slik montøren ser appen på telefonen."),
+            telefon,
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    )
 
 
-# ---------- Kontorstatus (samme innhold som F21) ----------
+# ---------- Kontorstatus (F21) ----------
 
 def bygg_kontorstatus():
     jobber = JobService().hent_dagens_jobber()
@@ -93,54 +112,68 @@ def bygg_kontorstatus():
 
     def kort(tittel, antall, farge):
         return ft.Container(
-            content=ft.Column([ft.Text(tittel, color="#526174"),
-                               ft.Text(str(antall), size=26, weight=ft.FontWeight.BOLD)]),
+            content=ft.Column([
+                ft.Text(tittel),
+                ft.Text(str(antall), size=26, weight=ft.FontWeight.BOLD),
+            ]),
             bgcolor=farge, padding=16, border_radius=12, expand=True,
         )
 
     liste = ft.Column(spacing=8)
     for j in jobber:
-        liste.controls.append(ft.Container(
-            content=ft.Row([
-                ft.Text(f"{j.tidspunkt:%H:%M}  {j.kunde} – {j.adresse}", expand=True),
-                ft.Container(ft.Text(j.status, weight=ft.FontWeight.BOLD),
-                             bgcolor=STATUS_FARGER.get(j.status, "#E5E7EB"),
-                             padding=8, border_radius=8),
-            ]),
-            bgcolor="white", padding=12, border_radius=10,
-        ))
+        tekst = j.tidspunkt.strftime("%H:%M") + "  " + j.kunde + " - " + j.adresse
+        merke = ft.Container(
+            ft.Text(j.status, weight=ft.FontWeight.BOLD),
+            bgcolor=STATUS_FARGER.get(j.status, "#E5E7EB"),
+            padding=8, border_radius=8,
+        )
+        rad = ft.Row([ft.Text(tekst, expand=True), merke])
+        liste.controls.append(
+            ft.Container(rad, bgcolor="white", padding=12, border_radius=10)
+        )
 
-    return ft.Column([
-        ft.Text("Kontorstatus", size=24, weight=ft.FontWeight.BOLD, color="#183153"),
-        ft.Text(f"Dagens jobber · {date.today():%d.%m.%Y}", color="#526174"),
-        ft.Row([kort("Planlagt", tell("planlagt"), "#DCE6F1"),
-                kort("Pågår", tell("pågår"), "#FFF0CC"),
-                kort("Ferdig", tell("ferdig"), "#D9F2E3")]),
-        liste,
-    ], scroll=ft.ScrollMode.AUTO)
+    tall = ft.Row([
+        kort("Planlagt", tell("planlagt"), "#DCE6F1"),
+        kort("Pågår", tell("pågår"), "#FFF0CC"),
+        kort("Ferdig", tell("ferdig"), "#D9F2E3"),
+    ])
+
+    return ft.Column(
+        [
+            ft.Text("Kontorstatus", size=24, weight=ft.FontWeight.BOLD),
+            ft.Text("Dagens jobber " + date.today().strftime("%d.%m.%Y")),
+            tall,
+            liste,
+        ],
+        scroll=ft.ScrollMode.AUTO,
+    )
 
 
-# ---------- Registreringer fra feltet (via API-et, F27) ----------
+# ---------- Registreringer fra feltet (F27) ----------
 
 def bygg_registreringer():
     try:
         with urllib.request.urlopen(API_URL, timeout=3) as svar:
             registreringer = json.load(svar)
     except Exception:
-        return plassholder("Registreringer",
-                           "Får ikke kontakt med API-et. Start det med: uvicorn api:app")
+        return plassholder(
+            "Registreringer",
+            "Får ikke kontakt med API-et. Start det med: uvicorn api:app",
+        )
 
     if not registreringer:
         return plassholder("Registreringer", "Ingen registreringer ennå.")
 
-    return ft.Column(
-        [ft.Text("Registreringer", size=24, weight=ft.FontWeight.BOLD, color="#183153")]
-        + [ft.Container(
-            ft.Text(f"{r['kunde']} – {r['status']} – neste: {r['neste_handling']}"),
-            bgcolor="white", padding=12, border_radius=10)
-           for r in registreringer],
-        scroll=ft.ScrollMode.AUTO,
+    kolonne = ft.Column(scroll=ft.ScrollMode.AUTO)
+    kolonne.controls.append(
+        ft.Text("Registreringer", size=24, weight=ft.FontWeight.BOLD)
     )
+    for r in registreringer:
+        tekst = r["kunde"] + " - " + r["status"] + " - neste: " + r["neste_handling"]
+        kolonne.controls.append(
+            ft.Container(ft.Text(tekst), bgcolor="white", padding=12, border_radius=10)
+        )
+    return kolonne
 
 
 # ---------- Selve huben ----------
