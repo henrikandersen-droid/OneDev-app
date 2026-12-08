@@ -6,6 +6,7 @@ slik at resten av koden aldri trenger å vite hvilken database som brukes.
 """
 
 import os
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 
 from dotenv import load_dotenv
@@ -26,7 +27,11 @@ load_dotenv()
 
 # Leses fra .env hvis den finnes, ellers brukes en lokal SQLite-fil.
 # Når dere senere bytter til PostgreSQL, endrer dere bare DATABASE_URL i .env.
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///app.db")
+# app.db ligger alltid i prosjektmappen, uansett hvilken mappe appen eller API-et startes fra.
+PROSJEKTMAPPE = Path(__file__).resolve().parent.parent
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", f"sqlite:///{(PROSJEKTMAPPE / 'app.db').as_posix()}"
+)
 
 # check_same_thread=False trengs fordi API-et kan bruke SQLite fra flere tråder.
 _connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
