@@ -7,6 +7,7 @@ from pathlib import Path
 from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
+
 from backend import database as db
 from backend.models import HvaSkjedde, Jobb, Registrering, Videre
 

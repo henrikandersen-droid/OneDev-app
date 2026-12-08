@@ -16,13 +16,13 @@ from backend.models import Bruker, Firma, Jobb, Kunde  # noqa: E402
 
 class TestLagreRegistreringer(unittest.TestCase):
     def setUp(self):
-        # Bruk en egen testdatabase, så den ekte app.db ikke røres
+        # Bruker en egen testdatabase, så den ekte app.db ikke røres
         self.mappe = tempfile.TemporaryDirectory()
         self.ekte_engine = db.engine
         db.engine = create_engine(f"sqlite:///{(Path(self.mappe.name) / 'test.db').as_posix()}")
         db.opprett_database()
 
-        # Én jobb å registrere på
+        # en jobb å registrere på
         with db.ny_session() as s:
             firma = Firma(navn="Testfirma")
             s.add(firma)
