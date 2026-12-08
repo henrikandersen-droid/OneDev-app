@@ -1,32 +1,24 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from datetime import datetime
 import sqlite3
+from pathlib import Path
+
+from sqlalchemy.orm import selectinload
+from sqlmodel import select
+
+from backend import database as db
+from backend.models import HvaSkjedde, Jobb, Registrering, Videre
 
 app = FastAPI(title="OneDevOS API")
 
+# Registreringer ligger i app.db (backend/). Bare henvendelser (F12) ligger fortsatt i onedevos.db.
+# Filen ligger alltid ved siden av api.py, uansett hvilken mappe API-et startes fra.
+DB_FIL = Path(__file__).resolve().parent / "onedevos.db"
 
-def opprett_database():
-    tilkobling = sqlite3.connect("onedevos.db")
-    peker = tilkobling.cursor()
-
-    peker.execute("""
-        CREATE TABLE IF NOT EXISTS registreringer (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kunde TEXT,
-            adresse TEXT,
-            jobb TEXT,
-            status TEXT,
-            neste_handling TEXT,
-            opprettet TEXT
-        )
-    """)
-
-    tilkobling.commit()
-    tilkobling.close()
 
 def opprett_henvendelse_database():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     peker.execute("""
@@ -45,11 +37,11 @@ def opprett_henvendelse_database():
 
 
 class Jobbregistrering(BaseModel):
-    kunde: str
-    adresse: str
-    jobb: str
-    status: str
-    neste_handling: str
+    jobb_id: int
+    bruker_id: int
+    hva_skjedde: HvaSkjedde
+    videre: Videre = Videre.INGENTING_MER
+    sekunder_brukt: int | None = None
 
 
 class NyHenvendelse(BaseModel):
@@ -64,60 +56,49 @@ def hjem():
     return {"melding": "OneDevOS API kjører"}
 
 
+def til_hub(reg: Registrering) -> dict:
+    """Samme felt som før, så hub.py virker uten endringer."""
+    jobb = reg.jobb
+    return {
+        "id": reg.id,
+        "kunde": jobb.kunde.navn,
+        "adresse": jobb.kunde.gateadresse,
+        "jobb": f"J-{jobb.id} – {jobb.oppdrag}",
+        "status": reg.hva_skjedde.value,
+        "neste_handling": reg.videre.value,
+        "opprettet": reg.tidspunkt.isoformat(),
+    }
+
+
 @app.post("/registreringer")
 def opprett_registrering(registrering: Jobbregistrering):
-    tilkobling = sqlite3.connect("onedevos.db")
-    peker = tilkobling.cursor()
+    try:
+        reg = db.lagre_registrering(
+            jobb_id=registrering.jobb_id,
+            bruker_id=registrering.bruker_id,
+            hva_skjedde=registrering.hva_skjedde,
+            videre=registrering.videre,
+            sekunder_brukt=registrering.sekunder_brukt,
+        )
+    except ValueError as feil:
+        raise HTTPException(status_code=404, detail=str(feil))
+    return {"melding": "Registrering lagret", "registrering_id": reg.id}
 
-    opprettet = datetime.now().isoformat()
-
-    peker.execute("""
-        INSERT INTO registreringer
-        (kunde, adresse, jobb, status, neste_handling, opprettet)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        registrering.kunde,
-        registrering.adresse,
-        registrering.jobb,
-        registrering.status,
-        registrering.neste_handling,
-        opprettet
-    ))
-
-    registrering_id = peker.lastrowid
-
-    tilkobling.commit()
-    tilkobling.close()
-
-    return {
-        "melding": "Registrering lagret",
-        "registrering": {
-            "id": registrering_id,
-            "kunde": registrering.kunde,
-            "adresse": registrering.adresse,
-            "jobb": registrering.jobb,
-            "status": registrering.status,
-            "neste_handling": registrering.neste_handling,
-            "opprettet": opprettet
-        }
-    }
 
 @app.get("/registreringer")
 def hent_registreringer():
-    tilkobling = sqlite3.connect("onedevos.db")
-    tilkobling.row_factory = sqlite3.Row
-    peker = tilkobling.cursor()
+    with db.ny_session() as s:
+        sporring = (
+            select(Registrering)
+            .order_by(Registrering.id)
+            .options(selectinload(Registrering.jobb).selectinload(Jobb.kunde))
+        )
+        return [til_hub(r) for r in s.exec(sporring).all()]
 
-    peker.execute("SELECT * FROM registreringer ORDER BY id")
-    resultat = [dict(rad) for rad in peker.fetchall()]
-
-    tilkobling.close()
-
-    return resultat
 
 @app.post("/henvendelser")
 def opprett_henvendelse(henvendelse: NyHenvendelse):
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     peker = tilkobling.cursor()
 
     opprettet = datetime.now().isoformat()
@@ -154,7 +135,7 @@ def opprett_henvendelse(henvendelse: NyHenvendelse):
 
 @app.get("/henvendelser")
 def hent_henvendelser():
-    tilkobling = sqlite3.connect("onedevos.db")
+    tilkobling = sqlite3.connect(DB_FIL)
     tilkobling.row_factory = sqlite3.Row
     peker = tilkobling.cursor()
 
@@ -166,5 +147,5 @@ def hent_henvendelser():
     return resultat
 
 
-opprett_database()
+db.opprett_database()
 opprett_henvendelse_database()
