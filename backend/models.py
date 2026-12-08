@@ -128,3 +128,11 @@ class Registrering(SQLModel, table=True):
     sekunder_brukt: int | None = None  # «Registrert på 5 sek»
 
     jobb: Jobb = Relationship(back_populates="registreringer")
+
+
+class KontorSvar(SQLModel, table=True):
+    """F22: Et svar fra kontoret på en registrering, f.eks. «Ny tid er booket»."""
+    id: int | None = Field(default=None, primary_key=True)
+    registrering_id: int = Field(foreign_key="registrering.id", index=True)  # svaret gjelder denne registreringen
+    tekst: str                         # f.eks. «Ny tid er booket»
+    tidspunkt: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))

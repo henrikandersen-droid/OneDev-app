@@ -9,7 +9,7 @@ from sqlmodel import select
 
 
 from backend import database as db
-from backend.models import HvaSkjedde, Jobb, Registrering, Videre
+from backend.models import HvaSkjedde, Jobb, KontorSvar, Registrering, Videre
 
 app = FastAPI(title="OneDevOS API")
 
@@ -45,6 +45,10 @@ class Jobbregistrering(BaseModel):
     sekunder_brukt: int | None = None
 
 
+class NyttSvar(BaseModel):
+    tekst: str
+
+
 class NyHenvendelse(BaseModel):
     kunde: str
     kontaktperson: str = ""
@@ -57,8 +61,8 @@ def hjem():
     return {"melding": "OneDevOS API kjører"}
 
 
-def til_hub(reg: Registrering) -> dict:
-    """Samme felt som før, så hub.py virker uten endringer."""
+def til_hub(reg: Registrering, svar: str | None = None) -> dict:
+    """Samme felt som før, så hub.py virker uten endringer. F22: «svar» er nytt."""
     jobb = reg.jobb
     return {
         "id": reg.id,
@@ -68,6 +72,7 @@ def til_hub(reg: Registrering) -> dict:
         "status": reg.hva_skjedde.value,
         "neste_handling": reg.videre.value,
         "opprettet": reg.tidspunkt.isoformat(),
+        "svar": svar,
     }
 
 
@@ -94,7 +99,26 @@ def hent_registreringer():
             .order_by(Registrering.id)
             .options(selectinload(Registrering.jobb).selectinload(Jobb.kunde))
         )
-        return [til_hub(r) for r in s.exec(sporring).all()]
+        registreringer = s.exec(sporring).all()
+
+        # F22: siste svar fra kontoret på hver registrering (nyeste overskriver eldre)
+        siste_svar = {}
+        for svar in s.exec(select(KontorSvar).order_by(KontorSvar.id)).all():
+            siste_svar[svar.registrering_id] = svar.tekst
+
+        return [til_hub(r, siste_svar.get(r.id)) for r in registreringer]
+
+
+@app.post("/registreringer/{registrering_id}/svar")
+def send_svar(registrering_id: int, svar: NyttSvar):
+    """F22: Kontoret sender et svar til montøren, f.eks. «Ny tid er booket»."""
+    if not svar.tekst.strip():
+        raise HTTPException(status_code=400, detail="Svaret kan ikke være tomt")
+    try:
+        lagret = db.lagre_kontor_svar(registrering_id, svar.tekst)
+    except ValueError as feil:
+        raise HTTPException(status_code=404, detail=str(feil))
+    return {"melding": "Svar sendt", "svar_id": lagret.id}
 
 
 @app.post("/henvendelser")
