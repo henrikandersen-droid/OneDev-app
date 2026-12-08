@@ -8,9 +8,8 @@ import hashlib
 import hmac
 import os
 import secrets
-
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
-
 from dotenv import load_dotenv
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -29,7 +28,11 @@ load_dotenv()
 
 # Leses fra .env hvis den finnes, ellers brukes en lokal SQLite-fil.
 # Når dere senere bytter til PostgreSQL, endrer dere bare DATABASE_URL i .env.
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///app.db")
+# app.db ligger alltid i prosjektmappen, uansett hvilken mappe appen eller API-et startes fra.
+PROSJEKTMAPPE = Path(__file__).resolve().parent.parent
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", f"sqlite:///{(PROSJEKTMAPPE / 'app.db').as_posix()}"
+)
 
 # check_same_thread=False trengs fordi API-et kan bruke SQLite fra flere tråder.
 _connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
@@ -227,6 +230,26 @@ def hent_hendelser(bruker_id: int, dato: date | None = None) -> list[Registrerin
 # ---------------------------------------------------------------------------
 # Kontor
 # ---------------------------------------------------------------------------
+def hent_apne_oppfolginger(firma_id: int) -> list[Jobb]:
+    """Jobber i firmaet som venter på oppfølging fra kontoret (alle datoer)."""
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .join(Bruker, Jobb.montor_id == Bruker.id)
+            .where(Bruker.firma_id == firma_id, Jobb.status == JobbStatus.OPPFOLGING)
+            .options(selectinload(Jobb.kunde), selectinload(Jobb.registreringer))
+        )
+        return list(s.exec(sporring).all())
+
+
+def marker_fulgt_opp(jobb_id: int) -> None:
+    """Kontoret har fulgt opp. Endrer bare jobber som faktisk venter på oppfølging."""
+    with ny_session() as s:
+        jobb = s.get(Jobb, jobb_id)
+        if jobb is not None and jobb.status == JobbStatus.OPPFOLGING:
+            jobb.status = JobbStatus.REGISTRERT
+            s.add(jobb)
+            s.commit()
 
 def hent_kontorstatus(firma_id: int, dato: date | None = None) -> list[Jobb]:
     """Alle jobbene i firmaet for en dag – det kontoret ser."""
