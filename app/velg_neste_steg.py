@@ -1,5 +1,4 @@
 """
-
 Brukerhistorie (F8):
     Som håndverker vil jeg velge neste steg (Ring fredag / Ny avtale / Ingenting mer),
     slik at kontoret vet hva de skal gjøre.
@@ -9,40 +8,27 @@ Akseptansekriterier:
     2. «Registrer» er grå til noe er valgt
     3. Hele registreringen tar maks 4 trykk fra jobbkortet
 
-Utseendet følger tommeltrykk-prototypen (static/index.html): lys bakgrunn, store
-oransje knapper, hvite valgkort med ikon, svart ramme rundt valgt kort og grønn hake.
-
 Kjør alene:      flet run app/velg_neste_steg.py
 Kjør i appen:    flet run app/main.py   (main.py kaller vis_velg_neste_steg)
-
-Jobben hentes fra JobService (F1), og registreringen sendes til gruppens API (F27):
-    uvicorn api:app --reload        (fra rotmappen, i et eget terminalvindu)
-Uten API-et virker skjermene som vanlig, men kvitteringen sier at kontoret ikke fikk
-beskjed. Kontoret ser registreringen i hub.py.
 """
 
 import json
 import time
 import urllib.request
-from urllib.error import URLError
 
 import flet as ft
 
-from job_service import JobService, STANDARD_MONTOR_ID
-from models import Job
-
-# Valgene håndverkeren kan gjøre (tekst, ikon). Endre her hvis dere vil ha andre valg.
+# Valgene håndverkeren kan gjøre (tekst, ikon).
 HVA_SKJEDDE = [("Ferdig", "✅"), ("Ikke hjemme", "🚪"), ("Ring tilbake", "📞")]
 NESTE_STEG = [("Ring fredag", "📅"), ("Ny avtale", "🔁"), ("Ingenting mer", "✔️")]
 
-# Knappetekst → verdien databasen bruker (HvaSkjedde og Videre i backend/models.py)
-HVA_SKJEDDE_TIL_DB = {"Ferdig": "ferdig", "Ikke hjemme": "ikke_hjemme", "Ring tilbake": "ring_tilbake"}
-NESTE_STEG_TIL_DB = {"Ring fredag": "ring_kunden", "Ny avtale": "ny_avtale", "Ingenting mer": "ingenting_mer"}
+# Testjobb (oppdiktet kunde, ingen ekte persondata)
+JOBB = {"id": 2, "nr": 2, "av": 5, "kunde": "Kari Nordmann", "adresse": "Storgata 12",
+        "oppdrag": "Bytte vindu, kjøkken", "tid": "10:00-11:30"}
 
-# Samme adresse som hub.py bruker (127.0.0.1, ikke localhost: på Windows tar localhost ca. 2 sek ekstra)
-API_URL = "http://127.0.0.1:8000/registreringer"
+SERVER = "http://localhost:8000/api/registrer"
 
-# Farger fra prototypen
+# Farger
 BG = "#f5f5f4"
 INK = "#1c1917"
 MUTED = "#78716c"
@@ -58,39 +44,18 @@ GRAA_KNAPP = "#d6d3d1"
 GRAA_TEKST = "#a8a29e"
 
 
-def hent_naavaerende_jobb(registrerte: set[str]) -> tuple[Job | None, int, int]:
-    """Første jobb i dag som ikke er ferdig eller registrert, og nummeret (nr, av)."""
-    jobber = JobService().hent_dagens_jobber()
-    for nr, jobb in enumerate(jobber, start=1):
-        if jobb.status != "ferdig" and jobb.id not in registrerte:
-            return jobb, nr, len(jobber)
-    return None, 0, len(jobber)
-
-
-def lag_registrering(jobb: Job, hva_skjedde: str, neste_steg: str, sekunder: float) -> dict:
-    """Bygger data med samme felt som Jobbregistrering i api.py."""
-    return {
-        "jobb_id": int(jobb.id.removeprefix("J-")),   # "J-3" → 3
-        "bruker_id": STANDARD_MONTOR_ID,
-        "hva_skjedde": HVA_SKJEDDE_TIL_DB[hva_skjedde],
-        "videre": NESTE_STEG_TIL_DB[neste_steg],
-        "sekunder_brukt": max(1, round(sekunder)),
-    }
-
-
-def send_til_kontoret(registrering: dict) -> bool:
-    """Sender registreringen til API-et (POST /registreringer). True hvis det gikk bra."""
+def send_til_kontoret(data: dict) -> bool:
+    """Sender registreringen til tommeltrykk sin app.py. True hvis det gikk bra."""
     try:
         forespørsel = urllib.request.Request(
-            API_URL,
-            data=json.dumps(registrering).encode("utf-8"),
+            SERVER,
+            data=json.dumps(data).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(forespørsel, timeout=2):
-            return True
-    except (URLError, OSError) as feil:  # API-et kjører ikke, eller svarte med feil
-        print("Kunne ikke sende registrering:", feil)
+        urllib.request.urlopen(forespørsel, timeout=2)
+        return True
+    except OSError:  # serveren kjører ikke
         return False
 
 
@@ -105,7 +70,7 @@ def dempet(tekst):
 
 
 def tilbake_knapp(on_click):
-    return ft.Container(ft.Text("‹ Tilbake", size=16, color=MUTED),
+    return ft.Container(ft.Text(" Tilbake", size=16, color=MUTED),
                         on_click=on_click, padding=ft.Padding.symmetric(vertical=4))
 
 
@@ -156,8 +121,7 @@ def felt(etikett, verdi):
 def vis_velg_neste_steg(page: ft.Page):
     """Tegner flyten jobbkort → hva skjedde → hva videre → grønn hake på siden."""
     tilstand = {"antall_trykk": 0, "hva_skjedde": None, "neste_steg": None,
-                "registrer_trykket": None, "jobb": None,
-                "registrerte": set()}  # jobb-id-er som er registrert i denne økta
+                "registrer_trykket": None}
 
     # Innholdet fyller hele appskjermen (ingen telefonramme, det er mobilen selv)
     page.bgcolor = BG
@@ -180,13 +144,6 @@ def vis_velg_neste_steg(page: ft.Page):
 
     # ---------- skjerm 1: jobbkort ----------
     def vis_jobbkort(e=None):
-        jobb, nr, antall = hent_naavaerende_jobb(tilstand["registrerte"])
-        tilstand["jobb"] = jobb
-        if jobb is None:
-            tegn(overskrift("Ingen flere jobber i dag"),
-                 dempet(f"Alle {antall} jobber er ferdige."))
-            return
-
         def registrer_trykket(e):
             trykk()  # trykk 1
             if tilstand["registrer_trykket"] is None:
@@ -194,12 +151,12 @@ def vis_velg_neste_steg(page: ft.Page):
             vis_hva_skjedde()
 
         tegn(
-            ft.Text(f"NÅ: JOBB {nr} AV {antall}", size=14,
+            ft.Text(f'NÅ: JOBB {JOBB["nr"]} AV {JOBB["av"]}', size=14,
                     weight=ft.FontWeight.W_800, color=AMBER),
-            overskrift(jobb.kunde),
-            felt("Adresse", jobb.adresse),
-            felt("Oppdrag", jobb.type),
-            felt("Tidspunkt", f"{jobb.tidspunkt:%H:%M}"),
+            overskrift(JOBB["kunde"]),
+            felt("Adresse", JOBB["adresse"]),
+            felt("Oppdrag", JOBB["oppdrag"]),
+            felt("Tidsrom", JOBB["tid"]),
             bunn(stor_knapp("👍 Registrer", registrer_trykket)),
         )
 
@@ -222,7 +179,7 @@ def vis_velg_neste_steg(page: ft.Page):
         tegn(
             tilbake_knapp(vis_jobbkort),
             overskrift("Hva skjedde?"),
-            dempet(f'{tilstand["jobb"].kunde} · {tilstand["jobb"].type}'),
+            dempet(f'{JOBB["kunde"]} · {JOBB["oppdrag"]}'),
             *[valg_kort(t, i, lambda e, t=t: velg(t)) for t, i in HVA_SKJEDDE],
             bunn(mikrofon),
         )
@@ -238,7 +195,7 @@ def vis_velg_neste_steg(page: ft.Page):
         tegn(
             tilbake_knapp(vis_hva_skjedde),
             overskrift("Hva skjer videre?"),
-            dempet(f'{tilstand["jobb"].kunde}: {tilstand["hva_skjedde"]}'),
+            dempet(f'{JOBB["kunde"]}: {tilstand["hva_skjedde"]}'),
             # Kriterium 1: tre valg vises (bare ett kan være valgt)
             *[valg_kort(t, i, lambda e, t=t: velg(t), valgt=(t == valgt))
               for t, i in NESTE_STEG],
@@ -249,27 +206,18 @@ def vis_velg_neste_steg(page: ft.Page):
     def registrer():
         trykk()  # trykk 4
         sekunder = time.monotonic() - (tilstand["registrer_trykket"] or time.monotonic())
-        tilstand["registrerte"].add(tilstand["jobb"].id)
-        registrering = lag_registrering(tilstand["jobb"], tilstand["hva_skjedde"],
-                                        tilstand["neste_steg"], sekunder)
-        # Vis grønn hake med en gang, og send til kontoret i bakgrunnen.
-        # (Før ventet knappen på svaret fra serveren, så det føltes som om trykket ikke virket.)
-        status = vis_ferdig(registrering, sekunder)
-
-        def send():
-            sendt = send_til_kontoret(registrering)
-            status.value = ("Kontoret er oppdatert – ingen trenger å ringe." if sendt
-                            else "Fikk ikke kontakt med kontoret (kjører API-et?)")
-            status.color = MUTED if sendt else ROED
-            page.update()
-
-        page.run_thread(send)
+        data = {
+            "jobb_id": JOBB["id"],
+            "kunde": JOBB["kunde"],
+            "hva_skjedde": tilstand["hva_skjedde"],
+            "hva_videre": tilstand["neste_steg"],
+            "antall_trykk": tilstand["antall_trykk"],
+            "sek_registrer_til_hake": f"{sekunder:.1f}",
+        }
+        vis_ferdig(data, sekunder, send_til_kontoret(data))
 
     # ---------- skjerm 4: grønn hake ----------
-    def vis_ferdig(data, sekunder):
-        status = ft.Text("Sender til kontoret …", size=16, color=MUTED,
-                         text_align=ft.TextAlign.CENTER)
-
+    def vis_ferdig(data, sekunder, sendt):
         def start_på_nytt(e):
             tilstand.update(antall_trykk=0, hva_skjedde=None, neste_steg=None,
                             registrer_trykket=None)
@@ -284,14 +232,16 @@ def vis_velg_neste_steg(page: ft.Page):
             )], alignment=ft.MainAxisAlignment.CENTER),
             ft.Text(f"Registrert på {max(1, round(sekunder))} sek", size=30,
                     weight=ft.FontWeight.W_800, color=INK, text_align=ft.TextAlign.CENTER),
-            ft.Text(f'{tilstand["hva_skjedde"]} → {tilstand["neste_steg"]} · {tilstand["antall_trykk"]} trykk',
+            ft.Text(f'{data["hva_skjedde"]} → {data["hva_videre"]} · {data["antall_trykk"]} trykk',
                     size=16, color=MUTED, text_align=ft.TextAlign.CENTER),
-            status,
+            ft.Text("Kontoret er oppdatert – ingen trenger å ringe." if sendt
+                    else "Fikk ikke kontakt med kontoret (kjører app.py?)",
+                    size=16, color=MUTED if sendt else ROED,
+                    text_align=ft.TextAlign.CENTER),
             ft.Container(height=40),
             stor_knapp("Neste jobb ›", start_på_nytt),
             ft.Container(expand=True),
         )
-        return status
 
     vis_jobbkort()
 
