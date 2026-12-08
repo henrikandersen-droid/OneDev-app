@@ -1,5 +1,4 @@
 """
-
 Brukerhistorie (F8):
     Som håndverker vil jeg velge neste steg (Ring fredag / Ny avtale / Ingenting mer),
     slik at kontoret vet hva de skal gjøre.
@@ -8,9 +7,6 @@ Akseptansekriterier:
     1. Tre valg vises
     2. «Registrer» er grå til noe er valgt
     3. Hele registreringen tar maks 4 trykk fra jobbkortet
-
-Utseendet følger tommeltrykk-prototypen (static/index.html): lys bakgrunn, store
-oransje knapper, hvite valgkort med ikon, svart ramme rundt valgt kort og grønn hake.
 
 Kjør alene:      flet run app/velg_neste_steg.py
 Kjør i appen:    flet run app/main.py   (main.py kaller vis_velg_neste_steg)
@@ -42,7 +38,7 @@ NESTE_STEG = [("Ring fredag", "📅"), ("Ny avtale", "🔁"), ("Ingenting mer", 
 # Samme adresse som hub.py bruker (127.0.0.1, ikke localhost: på Windows tar localhost ca. 2 sek ekstra)
 API_URL = "http://127.0.0.1:8000/registreringer"
 
-# Farger fra prototypen
+# Farger
 BG = "#f5f5f4"
 INK = "#1c1917"
 MUTED = "#78716c"
