@@ -286,20 +286,13 @@ def vis_velg_neste_steg(page: ft.Page):
         tilstand["reg_id"] = reg.id                           # F10 trenger denne for «Angre»
         tilstand["registrerte"].add(jobb.id)
         registrering = lag_registrering(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"])
-        status = vis_ferdig(registrering, sekunder)
+        vis_ferdig(registrering, sekunder)
 
-        def send():
-            sendt = send_til_kontoret(registrering)
-            status.value = ("Kontoret er oppdatert – ingen trenger å ringe." if sendt
-                            else "Fikk ikke kontakt med kontoret (kjører API-et?)")
-            status.color = MUTED if sendt else ROED
-            page.update()
-
-        page.run_thread(send)
+        
 
     # ---------- skjerm 4: grønn hake ----------
     def vis_ferdig(data, sekunder):
-        status = ft.Text("Lagret · sender til kontoret …", size=16, color=MUTED,
+        status = ft.Text("Lagret – kontoret ser registreringen i hub.", size=16, color=MUTED,
                          text_align=ft.TextAlign.CENTER)
 
         def start_på_nytt(e):
