@@ -68,6 +68,11 @@ class Bruker(SQLModel, table=True):
     aktiv: bool = True             # profilen lagres så lenge personen er ansatt
     opprettet: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))
 
+    # Innlogging (F14). Passordet lagres aldri i klartekst – bare en hash med salt.
+    brukernavn: str | None = Field(default=None, unique=True, index=True)
+    passord_hash: str | None = None
+    salt: str | None = None
+    
     firma: Firma = Relationship(back_populates="brukere")
     jobber: list["Jobb"] = Relationship(
         back_populates="montor",

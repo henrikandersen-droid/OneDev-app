@@ -13,11 +13,12 @@ from job_service import JobService
 from jobbkort import bygg_jobbkort
 from meny import bygg_meny
 from profil import bygg_profil
+from innlogging import innlogget_fornavn, med_innlogging
 
 def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
         [
-            ft.Text(tittel, size=26, width=ft.FontWeight.BOLD),
+            ft.Text(tittel, size=26, weight=ft.FontWeight.BOLD),
             ft.Text(tekst, size=16, color="#777777"),
         ],
         spacing=8,
@@ -38,7 +39,7 @@ def main(page: ft.Page):
         valgt["side"] = side
 
         if side == "hjem":
-            innhold.content = bygg_hjem("Ola", apne_jobb)
+            innhold.content = bygg_hjem(innlogget_fornavn(), apne_jobb)
 
         elif side == "dagsplan":
             innhold.content = bygg_dagens_jobber(apne_jobb)
@@ -84,4 +85,4 @@ def main(page: ft.Page):
 
 if __name__ == "__main__":
     ferske_testdata()
-    ft.run(main)
+    ft.run(med_innlogging(main))
