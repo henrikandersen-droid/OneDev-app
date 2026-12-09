@@ -78,7 +78,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
         jobb_id = int(jobb.id.split("-")[1])
         reg = db.lagre_registrering(
             jobb_id,
-            MONTOR_ID,
+            montor_id
             TIL_HVA_SKJEDDE[tilstand["hva_skjedde"]],
             TIL_VIDERE[tilstand["neste_steg"]],
             sekunder_brukt=sekunder,
@@ -94,7 +94,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
         def angre(e):
             ferdig["stopp"] = True
-            if db.angre_registrering(reg_id, MONTOR_ID):
+            if db.angre_registrering(reg_id,montor_id)
                 page.show_dialog(ft.SnackBar(ft.Text("Registreringen er angret")))
                 tegn(hva_skjedde_skjerm())
             else:
