@@ -5,3 +5,5 @@ uvicorn
 flet-map
 sqlmodel
 python-dotenv
+flet-camera==1.1.4
+flet-audio-recorder==1.1.4
