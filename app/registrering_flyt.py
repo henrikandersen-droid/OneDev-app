@@ -12,8 +12,12 @@ from backend.models import HvaSkjedde, Videre
 from hva_skjedde import bygg_hva_skjedde
 from velg_neste_steg import NESTE_STEG, dempet, lag_registrering, overskrift
 from velg_neste_steg import send_til_kontoret, stor_knapp, tilbake_knapp, valg_kort
+from innlogging import innlogget_bruker_id
 
+"""
 MONTOR_ID = 1
+"""
+
 
 TIL_HVA_SKJEDDE = {
     "Ferdig": HvaSkjedde.FERDIG,
@@ -28,6 +32,7 @@ TIL_VIDERE = {
 
 
 def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
+    montor_id = innlogget_bruker_id()   # den som er logget inn (F14)
     flate = ft.Container(expand=True)
     tilstand = {"hva_skjedde": None, "neste_steg": None, "start": time.monotonic()}
 
