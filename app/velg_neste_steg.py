@@ -29,7 +29,11 @@ from job_service import JobService
 from models import Job
 from backend import database as db
 from backend.models import HvaSkjedde, Videre
+from innlogging import innlogget_bruker_id
+
+"""
 from job_service import STANDARD_MONTOR_ID
+"""
 
 # Valgene håndverkeren kan gjøre (tekst, ikon). Endre her hvis dere vil ha andre valg.
 HVA_SKJEDDE = [("Ferdig", "✅"), ("Ikke hjemme", "🚪"), ("Ring tilbake", "📞")]
@@ -108,7 +112,7 @@ def lagre_lokalt(jobb: Job, hva_skjedde: str, neste_steg: str, sekunder: float):
     """F9: Lagrer registreringen i databasen. Kaster feil hvis det ikke gikk."""
     return db.lagre_registrering(
         jobb_id=int(jobb.id.removeprefix("J-")),       # "J-3" -> 3
-        bruker_id=STANDARD_MONTOR_ID,
+        bruker_id=innlogget_bruker_id(),   # den som er logget inn (F14)
         hva_skjedde=TIL_HVA_SKJEDDE[hva_skjedde],
         videre=TIL_VIDERE[neste_steg],
         videre_tidspunkt=neste_fredag_kl_9() if neste_steg == "Ring fredag" else None,

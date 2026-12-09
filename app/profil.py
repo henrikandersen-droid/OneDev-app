@@ -16,6 +16,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db  # noqa: E402
 from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
+from mine_data import bygg_mine_data  # noqa: E402
 
 GRA_TEKST = "#777777"
 ROD = "#D92D20"
@@ -172,11 +173,12 @@ def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
 
 def bygg_profil(bruker_id: int | None = None) -> ft.Container:
     """
-    Hele Profil-delen. Bytter selv mellom Profil og Mine data,
+    Hele Profil-delen. Bytter selv mellom Profil, Mine data og profilopplysningene,
     så main.py bare trenger å vise den.
     """
-    profil = hent_profil(bruker_id or innlogget_bruker_id())   # den som er logget inn (F14)
-    side = ft.Container()
+    bruker_id = bruker_id or innlogget_bruker_id()   # den som er logget inn (F14)
+    profil = hent_profil(bruker_id)
+    side = ft.Container(expand=True)
 
     def vis_profil(e=None):
         side.content = profil_side(profil, on_mine_data=vis_mine_data)
@@ -184,7 +186,15 @@ def bygg_profil(bruker_id: int | None = None) -> ft.Container:
             side.update()
 
     def vis_mine_data(e):
-        side.content = mine_data_side(profil, on_tilbake=vis_profil)
+        side.content = bygg_mine_data(
+            e.page, bruker_id,
+            on_tilbake=lambda: vis_profil(True),
+            on_profil=vis_opplysninger,
+        )
+        side.update()
+
+    def vis_opplysninger():
+        side.content = mine_data_side(profil, on_tilbake=vis_mine_data)
         side.update()
 
     vis_profil()

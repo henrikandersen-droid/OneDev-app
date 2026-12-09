@@ -85,6 +85,11 @@ def logg_inn(brukernavn: str, passord: str) -> Bruker | None:
 
 # Montør
 
+def tell_registreringer(bruker_id: int) -> int:
+    """Hvor mange jobbregistreringer som er lagret om brukeren (til Mine data)."""
+    with ny_session() as s:
+        return len(s.exec(select(Registrering.id).where(Registrering.bruker_id == bruker_id)).all())
+
 def hent_bruker(bruker_id: int) -> Bruker | None:
     with ny_session() as s:
         return s.get(Bruker, bruker_id)

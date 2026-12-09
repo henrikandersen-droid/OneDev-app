@@ -14,6 +14,7 @@ from jobbkort import bygg_jobbkort
 from meny import bygg_meny
 from profil import bygg_profil
 from innlogging import innlogget_fornavn, med_innlogging
+from registrering_flyt import bygg_registrering
 
 def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
@@ -75,10 +76,13 @@ def main(page: ft.Page):
         page.update()
         
     def registrer(jobb: Job):
-        # F7: her skal man velge hva som skjedde. Til da vises en kort melding.
-        page.show_dialog(ft.SnackBar(
-            ft.Text(f"Registrering for {jobb.kunde} kommer i F7.")        
-        ))
+        """F7 Hva skjedde → F8 Hva skjer videre → kvittering med angre (F10)."""
+        innhold.content = bygg_registrering(
+            page, jobb,
+            on_avbryt=lambda: vis(valgt["side"]),
+            on_ferdig=lambda: vis("registrer"),
+        )
+        page.update()
         
     page.add(ft.Column([innhold, meny], expand=True, spacing=0))
     vis("hjem")

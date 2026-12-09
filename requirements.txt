@@ -5,3 +5,6 @@ uvicorn
 flet-map
 sqlmodel
 python-dotenv
+httpx
+requests
+pytest
