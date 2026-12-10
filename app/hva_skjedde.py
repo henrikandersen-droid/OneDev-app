@@ -51,12 +51,12 @@ def valg_boks(tekst: str, ikon, beskrivelse: str, on_click) -> ft.Container:
                 ft.Column(
                     [
                         ft.Text(tekst, size=18, weight=ft.FontWeight.BOLD),
-                        ft.Text(beskrivelse, size=14, color="#777777"),
+                        ft.Text(beskrivelse, size=14, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
                     ],
                     spacing=2,
                     expand=True,
                 ),
-                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#777777"),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
             ],
             spacing=14,
         ),
@@ -84,7 +84,7 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
         [
             ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
                           on_click=lambda e: on_tilbake()),
-            ft.Text(f"{jobb.kunde} · {jobb.type}", size=18, color="#777777"),
+            ft.Text(f"{jobb.kunde} · {jobb.type}", size=18, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
             ft.Text("Hva skjedde?", size=30, weight=ft.FontWeight.BOLD),
             # t=tekst gjør at hver boks husker sitt eget valg
             *[valg_boks(tekst, ikon, beskrivelse, lambda e, t=tekst: on_valgt(t))
@@ -92,7 +92,7 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
             # Bilde, tale eller tekst nederst, som i prototypen (valgfritt)
             ft.Container(height=10),
             ft.Text("Vil du legge til bilde, snakke eller skrive? Gjør det før du velger over.",
-                    size=14, color="#777777"),
+                    size=14, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
             bygg_notat(notat, foran=bilde_plass),
             bygg_bilder(bilder, knapp_plass=bilde_plass),
         ],
