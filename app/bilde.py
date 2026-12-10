@@ -85,13 +85,13 @@ def bilde_knapp(antall: int, on_click) -> ft.Container:
             [
                 ikon,
                 ft.Container(
-                    content=ft.Text(str(antall), size=11, color=MORK,
+                    content=ft.Text(str(antall), size=14, color=MORK,  # F37: minst 14 px tekst
                                     weight=ft.FontWeight.BOLD),
-                    bgcolor=ORANSJE, width=18, height=18, border_radius=9,
-                    alignment=ft.Alignment.CENTER, right=-8, top=-6,
+                    bgcolor=ORANSJE, width=22, height=22, border_radius=11,  # F37: større merke
+                    alignment=ft.Alignment.CENTER, right=-10, top=-8,
                 ),
             ],
-            width=34, height=30,
+            width=38, height=32,
         )
     return ft.Container(
         content=ft.Column(
@@ -112,18 +112,24 @@ def forhandsvisning(bilde: Bilde, on_fjern) -> ft.Stack:
     """Et lite bilde med et kryss for å fjerne det."""
     return ft.Stack(
         [
-            ft.Image(src=bilde.data or bilde.sti, width=72, height=72,
+            ft.Image(src=bilde.data or bilde.sti, width=88, height=88,  # F37: større bilde
                      fit=ft.BoxFit.COVER, border_radius=12),
+            # F37: krysset var 22x22 px. Nå er trykkflaten 44x44 px (lett å treffe
+            # med hansker), med en synlig rund knapp på 28 px øverst i hjørnet.
             ft.Container(
-                content=ft.Icon(ft.Icons.CLOSE, size=14, color="white"),
-                bgcolor=MORK, width=22, height=22, border_radius=11,
-                alignment=ft.Alignment.CENTER, right=0, top=0,
+                content=ft.Container(
+                    content=ft.Icon(ft.Icons.CLOSE, size=18, color="white"),
+                    bgcolor=MORK, width=28, height=28, border_radius=14,
+                    alignment=ft.Alignment.CENTER,
+                ),
+                width=44, height=44, alignment=ft.Alignment.TOP_RIGHT,
+                padding=4, right=0, top=0,
                 on_click=lambda e: on_fjern(bilde),
                 tooltip=f"Fjern {bilde.navn}",
             ),
         ],
-        width=72,
-        height=72,
+        width=88,
+        height=88,
     )
 
 
@@ -276,7 +282,7 @@ def main(page: ft.Page):
     page.add(
         ft.Text("Legg til bilde", size=30, weight=ft.FontWeight.BOLD),
         ft.Text("Ta bilde av skaden eller det ferdige arbeidet.",
-                size=16, color="#777777"),
+                size=16, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
         bygg_bilder(bilder, on_endret=lambda b: print(f"{len(b)} bilde(r) valgt")),
     )
 

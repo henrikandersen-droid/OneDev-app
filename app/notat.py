@@ -73,7 +73,7 @@ def bygg_notat(notat: Notat, on_endret=None,
     seksjon = ft.Column(spacing=10,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     tilstand = {"skriver": bool(notat.tekst)}
-    hjelp = ft.Text(TALE_HJELP, size=14, color="#777777", visible=False)
+    hjelp = ft.Text(TALE_HJELP, size=14, color="#666666", visible=False)  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
 
     def tekst_endret(e):
         notat.tekst = e.control.value or ""
