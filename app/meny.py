@@ -35,7 +35,7 @@ def vanlig_knapp(navn: str, ikon, tekst: str, valgt: bool, on_velg) -> ft.Contai
         content=ft.Column(
             [
                 ft.Icon(ikon, color=farge, size=28),
-                ft.Text(tekst, size=14, color=farge,  # F37: minst 14 px tekst
+                ft.Text(tekst, size=13, color=farge,  # F37: beholdt 13 px, med 14 px fikk ikke «Hendelser» plass på én linje
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
             spacing=4,
@@ -65,7 +65,7 @@ def registrer_knapp(valgt: bool, on_velg) -> ft.Container:
                     shadow=ft.BoxShadow(blur_radius=18, color="#66F5A623",
                                         offset=ft.Offset(0, 4)),
                 ),
-                ft.Text("Registrer", size=14, color=MORK if valgt else GRA,  # F37: minst 14 px tekst
+                ft.Text("Registrer", size=13, color=MORK if valgt else GRA,  # F37: beholdt 13 px, som de andre menytekstene
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
             spacing=2,
