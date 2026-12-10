@@ -23,7 +23,7 @@ from posisjonsdeling import (  # noqa: E402
 )
 
 TEKST = "#111827"
-GRA = "#6B7280"
+GRA = "#4B5563"  # F37: mørkere grå, kontrast 6.7:1 (krav 4.5:1)
 ROD = "#C0392B"
 MERKE_BAKGRUNN = "#F3F4F6"
 
@@ -53,7 +53,7 @@ def ikon_boks(ikon, farge: str, bakgrunn: str) -> ft.Container:
 def merke(antall: int) -> ft.Container:
     """Den lille grå boksen med tallet ved siden av overskriften."""
     return ft.Container(
-        content=ft.Text(str(antall), size=13, color=GRA, weight=ft.FontWeight.BOLD),
+        content=ft.Text(str(antall), size=14, color=GRA, weight=ft.FontWeight.BOLD),  # F37: minst 14 px tekst
         bgcolor=MERKE_BAKGRUNN, border_radius=8,
         padding=ft.Padding.symmetric(horizontal=8, vertical=2),
     )
@@ -74,11 +74,11 @@ def data_kort(ikon, farge, bakgrunn, tittel: str, tekst: str, liten_tekst: str,
                     [
                         ft.Row(overskrift, spacing=8),
                         ft.Text(tekst, size=15, color=GRA),
-                        ft.Text(liten_tekst, size=13, color="#9CA3AF"),
+                        ft.Text(liten_tekst, size=14, color="#4B5563"),  # F37: lys grå hadde bare 2.5:1, nå 6.7:1 / F37: minst 14 px tekst
                     ],
                     spacing=2, expand=True,
                 ),
-                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#BBBBBB"),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#767676"),  # F37: pil-ikon, kontrast 4:1 (krav 3:1)
             ],
             spacing=14,
         ),
@@ -92,7 +92,7 @@ def lenke_kort(tittel: str, on_click) -> ft.Container:
         content=ft.Row(
             [
                 ft.Text(tittel, size=16, weight=ft.FontWeight.W_600, color=TEKST, expand=True),
-                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#BBBBBB"),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#767676"),  # F37: pil-ikon, kontrast 4:1 (krav 3:1)
             ]
         ),
         bgcolor="white", padding=ft.Padding.symmetric(horizontal=16, vertical=18),
@@ -155,7 +155,7 @@ def registrering_kort(reg, on_meld_feil, feil_meldt: bool = False) -> ft.Contain
         ft.Row(
             [
                 ft.Container(
-                    content=ft.Text(tekst, size=13, color=farge, weight=ft.FontWeight.BOLD),
+                    content=ft.Text(tekst, size=14, color=farge, weight=ft.FontWeight.BOLD),  # F37: minst 14 px tekst
                     bgcolor=bakgrunn, border_radius=8,
                     padding=ft.Padding.symmetric(horizontal=8, vertical=2),
                 ),
@@ -173,16 +173,16 @@ def registrering_kort(reg, on_meld_feil, feil_meldt: bool = False) -> ft.Contain
         detaljer = f"Registrert på {reg.sekunder_brukt} sek · " + detaljer
 
     if feil_meldt:
-        knapp = ft.Text("Feil meldt til kontoret", size=13, color="#B45309",
+        knapp = ft.Text("Feil meldt til kontoret", size=14, color="#B45309",  # F37: minst 14 px tekst
                         weight=ft.FontWeight.BOLD)
     else:
         knapp = ft.TextButton(
-            content=ft.Text("Meld feil", size=13, color=ROD, weight=ft.FontWeight.BOLD),
+            content=ft.Text("Meld feil", size=14, color=ROD, weight=ft.FontWeight.BOLD),  # F37: minst 14 px tekst
             on_click=lambda e: on_meld_feil(reg),
         )
 
     linjer.append(ft.Row(
-        [ft.Text(detaljer, size=12, color="#9CA3AF", expand=True), knapp],
+        [ft.Text(detaljer, size=14, color="#4B5563", expand=True), knapp],  # F37: lys grå hadde bare 2.5:1, nå 6.7:1 / F37: minst 14 px tekst
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     ))
 
@@ -257,7 +257,7 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
         for reg in registreringer:                 # nyeste først, gruppert på dag
             dag = db.lokal_tid(reg.tidspunkt).date()
             if dag != forrige_dag:
-                innhold.append(ft.Text(dato_tekst(dag).upper(), size=13, color=GRA,
+                innhold.append(ft.Text(dato_tekst(dag).upper(), size=14, color=GRA,  # F37: minst 14 px tekst
                                        weight=ft.FontWeight.BOLD))
                 forrige_dag = dag
             innhold.append(registrering_kort(reg, meld_feil, reg.id in meldt))

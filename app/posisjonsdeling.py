@@ -25,8 +25,8 @@ from posisjon import SLETTES_ETTER_DAGER, Posisjonslager, sist_slettet_tekst, ti
 BG = "#F7F6F3"
 KORT = "#FFFFFF"
 TEKST = "#111827"
-GRÅ = "#6B7280"
-GRØNN = "#16A34A"
+GRÅ = "#4B5563"  # F37: mørkere grå, kontrast 6.7:1 (krav 4.5:1)
+GRØNN = "#15803D"  # F37: grønn tekst hadde 3:1, nå 4.6:1
 GRØNN_LYS = "#DCFCE7"
 BLÅ = "#1E3A8A"
 BLÅ_LYS = "#DBEAFE"
@@ -48,7 +48,7 @@ def _kort(innhold: ft.Control, on_click=None) -> ft.Container:
 
 
 def _merke(tekst: str, farge: str, bakgrunn: str) -> ft.Container:
-    return ft.Container(content=ft.Text(tekst, color=farge, size=13,
+    return ft.Container(content=ft.Text(tekst, color=farge, size=14,  # F37: minst 14 px tekst
                                         weight=ft.FontWeight.BOLD),
                         bgcolor=bakgrunn, border_radius=8,
                         padding=ft.Padding.symmetric(vertical=4, horizontal=10))
@@ -101,13 +101,13 @@ def posisjon_skjerm(page: ft.Page, lager: Posisjonslager,
                     ft.Text("Del posisjon ved registrering", size=16,
                             weight=ft.FontWeight.BOLD, color=TEKST),
                     ft.Text("På" if på else "Av – ingen posisjon lagres",
-                            color=GRØNN if på else GRÅ, size=13),
+                            color=GRØNN if på else GRÅ, size=14),  # F37: minst 14 px tekst
                 ], spacing=2, expand=True),
                 ft.Switch(value=på, on_change=bytt_deling, active_color=GRØNN),
             ], height=TRYKKHØYDE),
             ft.Text("Posisjonen lagres bare i øyeblikket du trykker «Registrer», "
                     "som bevis på at jobben er gjort på stedet. Den spores aldri "
-                    "mellom jobbene.", color=GRÅ, size=13),
+                    "mellom jobbene.", color=GRÅ, size=14),  # F37: minst 14 px tekst
         ], spacing=8)))
 
         # Den blå boksen fra «Dette ser kontoret om deg»
@@ -131,7 +131,7 @@ def posisjon_skjerm(page: ft.Page, lager: Posisjonslager,
                 ft.Column([
                     ft.Text(f"Registrert hos {p.kunde}", weight=ft.FontWeight.BOLD,
                             color=TEKST),
-                    ft.Text(tid_tekst(p.tid), color=GRÅ, size=13),
+                    ft.Text(tid_tekst(p.tid), color=GRÅ, size=14),  # F37: minst 14 px tekst
                 ], spacing=2, expand=True),
             ])))
         venter = bekreft_sletting["venter"]
@@ -163,14 +163,14 @@ def posisjon_kort(lager: Posisjonslager, on_click: Callable | None = None) -> ft
         ]),
         ft.Text("Kun i øyeblikket du trykker «Registrer»" if lager.deling_på
                 else "Deling er slått av", color=TEKST if lager.deling_på else GRÅ),
-        ft.Text(f"Slettes automatisk etter {SLETTES_ETTER_DAGER} dager", color=GRÅ, size=13),
+        ft.Text(f"Slettes automatisk etter {SLETTES_ETTER_DAGER} dager", color=GRÅ, size=14),  # F37: minst 14 px tekst
     ]
     if dager is not None:
         linjer += [
             ft.ProgressBar(value=(SLETTES_ETTER_DAGER - dager) / SLETTES_ETTER_DAGER,
                            color=GRØNN, bgcolor="#E5E7EB", bar_height=6, border_radius=3),
             ft.Text(f"Eldste punkt slettes om {dager} {'dag' if dager == 1 else 'dager'}",
-                    color=GRØNN, size=13),
+                    color=GRØNN, size=14),  # F37: minst 14 px tekst
         ]
     return _kort(ft.Row([
         _ikon(ft.Icons.LOCATION_ON_OUTLINED),

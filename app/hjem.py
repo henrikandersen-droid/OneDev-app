@@ -93,7 +93,7 @@ def bygg_hjem(navn: str, on_apne_jobb, tjeneste: JobService | None = None,
 
     return ft.Column(
         [
-            ft.Text(hilsen(naa), size=18, color="#777777"),
+            ft.Text(hilsen(naa), size=18, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
             ft.Text(f"{navn} 👋", size=30, weight=ft.FontWeight.BOLD),
             neste_jobb_kort(neste, nummer, len(jobber), on_apne_jobb),
             ft.Row(

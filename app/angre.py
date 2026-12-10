@@ -59,7 +59,7 @@ def main(page: ft.Page):
 
         page.controls.clear()
         page.add(
-            ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.GREEN, size=64),
+            ft.Icon(ft.Icons.CHECK_CIRCLE, color="#15803D", size=64),  # F37: grønt ikon hadde 2.5:1, nå 4.6:1
             ft.Text("Registrert", size=20, weight=ft.FontWeight.BOLD),
             nedtelling_tekst,
             angre_knapp,

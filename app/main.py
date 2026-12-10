@@ -20,7 +20,7 @@ def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
         [
             ft.Text(tittel, size=26, weight=ft.FontWeight.BOLD),
-            ft.Text(tekst, size=16, color="#777777"),
+            ft.Text(tekst, size=16, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
         ],
         spacing=8,
     )

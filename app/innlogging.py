@@ -25,7 +25,7 @@ def testknapper(brukernavn: ft.TextField, passord: ft.TextField, logg_inn) -> ft
 
     return ft.Column(
         [
-            ft.Text("Logg inn som testbruker", size=14, color="#777777"),
+            ft.Text("Logg inn som testbruker", size=14, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
             ft.Row(
                 [ft.OutlinedButton(tekst, width=92, on_click=lambda e, b=bruker: velg(b))
                  for tekst, bruker in TESTBRUKERE],
@@ -71,7 +71,7 @@ def main(page: ft.Page):
         prefix_icon=ft.Icons.LOCK
     )
 
-    melding = ft.Text(color="red")
+    melding = ft.Text(color="#B42318")  # F37: feilmelding i mørkere rød, 6:1
 
     def logg_inn(e):
         bruker = db.logg_inn(                # ENDRET: var bruker_service.logg_inn

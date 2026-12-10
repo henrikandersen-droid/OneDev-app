@@ -129,7 +129,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
         tegn(ft.Column(
             [
-                ft.Icon(ft.Icons.CHECK_CIRCLE, color="#16a34a", size=96),
+                ft.Icon(ft.Icons.CHECK_CIRCLE, color="#15803D", size=96),  # F37: grønt ikon, kontrast 4.6:1
                 ft.Text("Registrert på " + str(sekunder) + " sek",
                         size=26, weight=ft.FontWeight.BOLD),
                 ft.Text(tilstand["hva_skjedde"] + " -> " + tilstand["neste_steg"]),

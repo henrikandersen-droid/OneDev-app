@@ -17,7 +17,7 @@ def bygg_dagsoppsummering(tjeneste=None):
         farge = "green"
     else:
         melding = f"Du har {gjenstaar} jobber som ikke er ferdig registrert."
-        farge = "orange"
+        farge = "#B45309"  # F37: hvit tekst på oransje hadde 2:1, nå 5:1
 
     return ft.Column(
         [
