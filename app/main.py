@@ -56,7 +56,8 @@ def main(page: ft.Page):
             innhold.content = plassholder("Hendelser", "Her kommer dagens registreringer.")
 
         elif side == "profil":
-            innhold.content = bygg_profil()
+            # F35: når hanskemodus endres, tegnes siden og menyen på nytt
+            innhold.content = bygg_profil(on_hanskemodus=lambda: vis("profil"))
 
         meny.content = bygg_meny(side, vis)
         page.update()

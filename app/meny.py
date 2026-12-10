@@ -3,10 +3,14 @@
 Den markerte knappen er mørk, skarp og har uthevet tekst. De andre er grå
 og svakere (litt gjennomsiktige), så det er tydelig hvilken side man er på.
 «Registrer» i midten er en stor, oransje rund knapp.
+
+F35: Alle knappene er minst maal().trykk_min høye. Med hanskemodus på (Profil)
+blir de ekstra store, så de kan brukes med hansker.
 """
 
 import flet as ft
 
+from hanske import maal
 from hjem import MORK, ORANSJE
 
 GRA = "#9E9E9E"
@@ -34,16 +38,19 @@ def vanlig_knapp(navn: str, ikon, tekst: str, valgt: bool, on_velg) -> ft.Contai
     return ft.Container(
         content=ft.Column(
             [
-                ft.Icon(ikon, color=farge, size=28),
-                ft.Text(tekst, size=13, color=farge,
+                ft.Icon(ikon, color=farge, size=maal().meny_ikon),
+                ft.Text(tekst, size=maal().meny_tekst, color=farge, max_lines=1,
+                        no_wrap=True,
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
-            spacing=4,
+            spacing=2,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             tight=True,
         ),
         expand=True,
-        padding=ft.Padding.symmetric(vertical=8),
+        height=maal().trykk_min,
+        alignment=ft.Alignment.CENTER,
+        padding=ft.Padding.symmetric(vertical=4),
         opacity=SYNLIG_VALGT if valgt else SYNLIG_IKKE_VALGT,
         animate_opacity=OVERGANG,
         on_click=lambda e: on_velg(navn),
@@ -56,16 +63,17 @@ def registrer_knapp(valgt: bool, on_velg) -> ft.Container:
         content=ft.Column(
             [
                 ft.Container(
-                    content=ft.Icon(ft.Icons.THUMB_UP_OUTLINED, color=MORK, size=30),
-                    width=64,
-                    height=64,
+                    content=ft.Icon(ft.Icons.THUMB_UP_OUTLINED, color=MORK, size=maal().meny_ikon + 2),
+                    width=maal().trykk_min,
+                    height=maal().trykk_min,
                     bgcolor=ORANSJE,
                     shape=ft.BoxShape.CIRCLE,
                     alignment=ft.Alignment.CENTER,
                     shadow=ft.BoxShadow(blur_radius=18, color="#66F5A623",
                                         offset=ft.Offset(0, 4)),
                 ),
-                ft.Text("Registrer", size=13, color=MORK if valgt else GRA,
+                ft.Text("Registrer", size=maal().meny_tekst, color=MORK if valgt else GRA,
+                        max_lines=1, no_wrap=True,
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
             spacing=2,
@@ -97,6 +105,6 @@ def bygg_meny(valgt: str, on_velg) -> ft.Container:
     return ft.Container(
         content=ft.Row(knapper, vertical_alignment=ft.CrossAxisAlignment.END),
         bgcolor="white",
-        padding=ft.Padding.only(left=8, right=8, top=6, bottom=10),
+        padding=ft.Padding.only(left=4, right=4, top=4, bottom=8),
         border=ft.Border.only(top=ft.BorderSide(1, "#E6E6E6")),
     )

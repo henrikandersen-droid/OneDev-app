@@ -9,6 +9,7 @@ from pathlib import Path
 
 import flet as ft
 
+from hanske import er_pa, maal, sett_pa, tilbake_knapp
 from hjem import MORK, ORANSJE
 
 # Gjør backend/ tilgjengelig når siden startes fra app-mappen.
@@ -77,14 +78,15 @@ def valg_kort(ikon, tittel: str, on_click, undertekst: str | None = None,
         content=ft.Row(
             [
                 ft.Container(
-                    content=ft.Icon(ikon, color=ikon_farge, size=22),
-                    width=40,
-                    height=40,
+                    content=ft.Icon(ikon, color=ikon_farge, size=maal().knapp_ikon - 4),
+                    width=48,
+                    height=48,
                     bgcolor=ikon_bakgrunn,
                     border_radius=10,
                     alignment=ft.Alignment.CENTER,
                 ),
-                ft.Column(tekster, spacing=2, expand=True),
+                ft.Column(tekster, spacing=2, expand=True,
+                          alignment=ft.MainAxisAlignment.CENTER),
                 ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#BBBBBB") if pil else ft.Container(),
             ],
             spacing=14,
@@ -92,6 +94,8 @@ def valg_kort(ikon, tittel: str, on_click, undertekst: str | None = None,
         bgcolor="white",
         padding=16,
         border_radius=18,
+        # F35: hele kortet er en stor knapp, lett å treffe med hansker
+        min_height=maal().trykk_min + 16,
         on_click=on_click,
     )
 
@@ -112,6 +116,53 @@ def info_kort(etikett: str, verdi: str) -> ft.Container:
     )
 
 
+def hanskemodus_kort(on_endret) -> ft.Container:
+    """F35: Bryter for «Hanskemodus» (store knapper). Hele kortet kan trykkes på."""
+    m = maal()
+
+    def bytt(e=None):
+        sett_pa(not er_pa())
+        on_endret()
+
+    bryter = ft.Switch(value=er_pa(), active_color=ORANSJE,
+                       on_change=lambda e: bytt(),
+                       scale=1.3 if er_pa() else 1.0)
+
+    return ft.Container(
+        content=ft.Row(
+            [
+                ft.Container(
+                    content=ft.Icon(ft.Icons.BACK_HAND_OUTLINED, color=MORK,
+                                    size=m.knapp_ikon - 4),
+                    width=48,
+                    height=48,
+                    bgcolor=GRA_BAKGRUNN,
+                    border_radius=10,
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Column(
+                    [
+                        ft.Text("Hanskemodus", size=17, color=MORK,
+                                weight=ft.FontWeight.W_600),
+                        ft.Text("Store knapper for hansker",
+                                size=14, color=GRA_TEKST),
+                    ],
+                    spacing=2,
+                    expand=True,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+                bryter,
+            ],
+            spacing=14,
+        ),
+        bgcolor="white",
+        padding=16,
+        border_radius=18,
+        min_height=m.trykk_min + 16,
+        on_click=bytt,
+    )
+
+
 # --- Sidene ------------------------------------------------------------------
 
 def melding(e, tekst: str):
@@ -119,7 +170,7 @@ def melding(e, tekst: str):
     e.page.show_dialog(ft.SnackBar(ft.Text(tekst)))
 
 
-def profil_side(profil: dict, on_mine_data) -> ft.Column:
+def profil_side(profil: dict, on_mine_data, on_hanskemodus=lambda: None) -> ft.Column:
     """Profil med navn, rolle, firma og valgene under."""
     undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
 
@@ -143,6 +194,7 @@ def profil_side(profil: dict, on_mine_data) -> ft.Column:
             valg_kort(ft.Icons.VERIFIED_USER_OUTLINED, "Mine data", on_mine_data,
                       undertekst="Se hva som lagres om deg",
                       ikon_farge=BLA, ikon_bakgrunn=BLA_BAKGRUNN),
+            hanskemodus_kort(on_hanskemodus),
             valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
                       lambda e: melding(e, "Innstillinger kommer senere.")),
             valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
@@ -152,6 +204,9 @@ def profil_side(profil: dict, on_mine_data) -> ft.Column:
                       ikon_farge=ROD, tekst_farge=ROD, pil=False),
         ],
         spacing=12,
+        # F35: med store knapper kan siden bli høyere enn skjermen
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
     )
 
 
@@ -159,7 +214,7 @@ def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
     """Mine data – Profil: opplysningene som er lagret om brukeren."""
     return ft.Column(
         [
-            ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK, on_click=on_tilbake),
+            tilbake_knapp(on_tilbake),
             ft.Text("Profil", size=30, weight=ft.FontWeight.BOLD),
             ft.Text("Lagres så lenge du er ansatt", size=15, color=GRA_TEKST),
             info_kort("Navn", profil["navn"]),
@@ -171,17 +226,28 @@ def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
     )
 
 
-def bygg_profil(bruker_id: int | None = None) -> ft.Container:
+def bygg_profil(bruker_id: int | None = None,
+                on_hanskemodus=None) -> ft.Container:
     """
     Hele Profil-delen. Bytter selv mellom Profil, Mine data og profilopplysningene,
     så main.py bare trenger å vise den.
+
+    on_hanskemodus: kalles når hanskemodus slås av/på, så main.py kan
+    tegne hele appen (også menyen) på nytt med de nye knappestørrelsene.
     """
     bruker_id = bruker_id or innlogget_bruker_id()   # den som er logget inn (F14)
     profil = hent_profil(bruker_id)
     side = ft.Container(expand=True)
 
+    def hanskemodus_endret():
+        if on_hanskemodus:
+            on_hanskemodus()
+        else:
+            vis_profil(True)
+
     def vis_profil(e=None):
-        side.content = profil_side(profil, on_mine_data=vis_mine_data)
+        side.content = profil_side(profil, on_mine_data=vis_mine_data,
+                                   on_hanskemodus=hanskemodus_endret)
         if e:
             side.update()
 

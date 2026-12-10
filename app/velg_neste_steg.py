@@ -25,6 +25,8 @@ from urllib.error import URLError
 
 import flet as ft
 
+from hanske import maal
+
 from job_service import JobService
 from models import Job
 from backend import database as db
@@ -131,8 +133,11 @@ def dempet(tekst):
 
 
 def tilbake_knapp(on_click):
-    return ft.Container(ft.Text("‹ Tilbake", size=16, color=MUTED),
-                        on_click=on_click, padding=ft.Padding.symmetric(vertical=4))
+    # F35: trykkflaten følger hanskemodus
+    return ft.Container(ft.Text("‹ Tilbake", size=maal().knapp_tekst - 2, color=MUTED),
+                        on_click=on_click, height=maal().trykk_min, width=160,
+                        alignment=ft.Alignment.CENTER_LEFT,
+                        padding=ft.Padding.symmetric(vertical=4))
 
 
 def stor_knapp(tekst, on_click, aktiv=True):
@@ -141,7 +146,7 @@ def stor_knapp(tekst, on_click, aktiv=True):
         content=ft.Text(tekst, size=24, weight=ft.FontWeight.W_800,
                         color=INK if aktiv else GRAA_TEKST),
         alignment=ft.Alignment.CENTER,
-        height=72,
+        height=max(72, maal().hovedknapp),   # F35: større i hanskemodus
         border_radius=20,
         bgcolor=ACCENT if aktiv else GRAA_KNAPP,
         shadow=ft.BoxShadow(blur_radius=0, color=ACCENT_SKYGGE, offset=ft.Offset(0, 4))
@@ -162,7 +167,7 @@ def valg_kort(tekst, ikon, on_click, valgt=False):
         border=ft.Border.all(3, INK if valgt else ft.Colors.TRANSPARENT),
         border_radius=20,
         padding=18,
-        height=76,
+        height=max(76, maal().trykk_min + 8),   # F35: større i hanskemodus
         on_click=on_click,
         ink=True,
     )

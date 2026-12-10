@@ -8,3 +8,5 @@ storage/
 .flet/
 # F15: lokal testdata fra demoen
 posisjon_data.json
+# F35: valget for hanskemodus
+hanskemodus.json

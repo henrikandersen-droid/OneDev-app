@@ -9,6 +9,7 @@ from job_service import JobService
 from backend import database as db
 from backend.database import ANGRE_SEKUNDER
 from backend.models import HvaSkjedde, Videre
+from hanske import maal
 from hva_skjedde import bygg_hva_skjedde
 from velg_neste_steg import NESTE_STEG, dempet, lag_registrering, overskrift
 from velg_neste_steg import send_til_kontoret, stor_knapp, tilbake_knapp, valg_kort
@@ -78,7 +79,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
         jobb_id = int(jobb.id.split("-")[1])
         reg = db.lagre_registrering(
             jobb_id,
-            montor_id
+            montor_id,
             TIL_HVA_SKJEDDE[tilstand["hva_skjedde"]],
             TIL_VIDERE[tilstand["neste_steg"]],
             sekunder_brukt=sekunder,
@@ -94,7 +95,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
         def angre(e):
             ferdig["stopp"] = True
-            if db.angre_registrering(reg_id,montor_id)
+            if db.angre_registrering(reg_id, montor_id):
                 page.show_dialog(ft.SnackBar(ft.Text("Registreringen er angret")))
                 tegn(hva_skjedde_skjerm())
             else:
@@ -106,7 +107,10 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
             ferdig["stopp"] = True
             on_ferdig()
 
-        angre_knapp = ft.OutlinedButton("Angre", on_click=angre)
+        # F35: stor nok til å treffes med hansker
+        angre_knapp = ft.OutlinedButton(
+            content=ft.Text("Angre", size=maal().knapp_tekst),
+            height=maal().trykk_min, width=200, on_click=angre)
 
         tegn(ft.Column(
             [

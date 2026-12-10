@@ -13,6 +13,8 @@ from pathlib import Path
 
 import flet as ft
 
+from hanske import maal, tilbake_knapp
+
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db  # noqa: E402
@@ -70,6 +72,7 @@ def data_kort(ikon, farge, bakgrunn, tittel: str, tekst: str, liten_tekst: str,
             spacing=14,
         ),
         bgcolor="white", padding=16, border_radius=18, on_click=on_click,
+        min_height=maal().trykk_min + 16,   # F35: lett å treffe med hansker
     )
 
 
@@ -84,6 +87,7 @@ def lenke_kort(tittel: str, on_click) -> ft.Container:
         ),
         bgcolor="white", padding=ft.Padding.symmetric(horizontal=16, vertical=18),
         border_radius=16, on_click=on_click,
+        min_height=maal().trykk_min,        # F35
     )
 
 
@@ -125,8 +129,7 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
     def vis_slettefrister(e=None):
         vis(ft.Column(
             [
-                ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
-                              on_click=lambda e: vis_oversikt()),
+                tilbake_knapp(lambda e: vis_oversikt()),
                 ft.Text("Slettefrister", size=30, weight=ft.FontWeight.BOLD, color=TEKST),
                 ft.Text("Så lenge lagres dataene dine.", size=15, color=GRA),
                 frist_rad("Profil", "Så lenge du er ansatt"),
@@ -163,8 +166,7 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
 
         vis(ft.Column(
             [
-                ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
-                              on_click=lambda e: on_tilbake()),
+                tilbake_knapp(lambda e: on_tilbake()),
                 ft.Text("Mine data", size=30, weight=ft.FontWeight.BOLD, color=TEKST),
                 ft.Text("Alt Tommeltrykk lagrer om deg – hvorfor og hvor lenge.",
                         size=15, color=GRA),
@@ -192,12 +194,13 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
                                  weight=ft.FontWeight.BOLD)],
                         alignment=ft.MainAxisAlignment.CENTER,
                     ),
-                    bgcolor=TEKST, height=60, border_radius=16,
+                    bgcolor=TEKST, height=maal().hovedknapp, border_radius=16,
                     on_click=kommer_senere("Nedlasting"),
                 ),
                 ft.TextButton(
                     content=ft.Text("Be om sletting av mine data", color=ROD,
                                     weight=ft.FontWeight.W_600),
+                    height=maal().trykk_min,        # F35
                     on_click=be_om_sletting,
                 ),
                 lenke_kort("Slettefrister", vis_slettefrister),

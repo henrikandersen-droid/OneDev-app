@@ -8,6 +8,7 @@ from datetime import datetime
 
 import flet as ft
 
+from hanske import maal, tilbake_knapp
 from hjem import BAKGRUNN, ORANSJE
 from job_service import JobService
 from jobbkort import bygg_jobbkort
@@ -61,6 +62,7 @@ def valg_boks(tekst: str, ikon, beskrivelse: str, on_click) -> ft.Container:
         bgcolor="white",
         padding=18,
         border_radius=18,
+        min_height=maal().trykk_min + 16,   # F35: lett å treffe med hansker
         on_click=on_click,
     )
 
@@ -69,8 +71,7 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt) -> ft.Column:
     """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg."""
     return ft.Column(
         [
-            ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
-                          on_click=lambda e: on_tilbake()),
+            tilbake_knapp(lambda e: on_tilbake()),
             ft.Text(f"{jobb.kunde} · {jobb.type}", size=18, color="#777777"),
             ft.Text("Hva skjedde?", size=30, weight=ft.FontWeight.BOLD),
             # t=tekst gjør at hver boks husker sitt eget valg

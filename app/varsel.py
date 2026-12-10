@@ -3,6 +3,8 @@ GPS virker ikke på PC, så vi simulerer posisjonen med knapper.
 «Registrer nå» åpner jobbkortet fra F6 (Lina)."""
 import flet as ft
 
+from hanske import maal
+
 from avstand import GRENSE_METER, avstand_meter, skal_varsle
 from geokoding import finn_koordinater
 from job_service import JobService
@@ -48,8 +50,8 @@ def main(page: ft.Page):
             avstand_tekst,
             ft.Divider(),
             ft.Text("Simulering (GPS virker ikke på PC):"),
-            ft.Button("1. Jeg er hos kunden", on_click=hos_kunden),
-            ft.Button("2. Jeg kjører bort", on_click=kjorer_bort),
+            ft.Button("1. Jeg er hos kunden", on_click=hos_kunden, height=maal().trykk_min),
+            ft.Button("2. Jeg kjører bort", on_click=kjorer_bort, height=maal().trykk_min),
         )
 
     def vis_jobbkort():
@@ -71,8 +73,8 @@ def main(page: ft.Page):
             title=ft.Text("Du har ikke registrert jobben"),
             content=ft.Text(f"{jobb.kunde}\n{jobb.adresse}"),
             actions=[
-                ft.TextButton("Senere", on_click=senere),
-                ft.Button("Registrer nå", on_click=registrer_naa),
+                ft.TextButton("Senere", on_click=senere, height=maal().trykk_min),
+                ft.Button("Registrer nå", on_click=registrer_naa, height=maal().trykk_min),
             ],
         ))
 
