@@ -1,6 +1,7 @@
 import sys
 from datetime import date, datetime, time, timedelta
 from models import Job
+from innlogging import innlogget_bruker_id
 
 from pathlib import Path
 
@@ -9,9 +10,6 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db
-
-# Ola (fra testdataene i backend/seed.py). Byttes ut når vi får innlogging.
-STANDARD_MONTOR_ID = 1
 
 # Databasen og appen bruker ulike navn på statusene.
 STATUS_FRA_DATABASE = {
@@ -40,13 +38,13 @@ def til_job(jobb) -> Job:
 
 class JobService:
     """Henter jobber fra databasen (backend/). 
-    Senere: API fra F27 (Mahnoor)."""
+    Senere: API fra F27 (Mahnoor).
 
     def __init__(self, montor_id: int = STANDARD_MONTOR_ID):
         db.opprett_database()
         self._jobber = [til_job(j) for j in db.hent_alle_jobber(montor_id)]
         
-        """
+        
         idag = date.today()
         imorgen = idag + timedelta(days=1)
         self._jobber = [
@@ -63,7 +61,12 @@ class JobService:
                 datetime.combine(imorgen, time(9, 0)), "Befaring"),
         ]
         """
-
+    
+    def __init__(self, montor_id: int | None = None):
+        montor_id = montor_id or innlogget_bruker_id()   # den som er logget inn (F14)
+        db.opprett_database()   # lager tabellene hvis de mangler, så appen ikke krasjer
+        self._jobber = [til_job(j) for j in db.hent_alle_jobber(montor_id)]
+        
     def hent_dagens_jobber(self, dag: date | None = None) -> list[Job]:
         dag = dag or date.today()
         jobber = [j for j in self._jobber if j.tidspunkt.date() == dag]

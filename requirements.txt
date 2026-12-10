@@ -5,5 +5,8 @@ uvicorn
 flet-map
 sqlmodel
 python-dotenv
+httpx
+requests
+pytest
+# F13: kamera for å ta bilde direkte i appen (virker på mobil og i nettleser)
 flet-camera==1.1.4
-flet-audio-recorder==1.1.4

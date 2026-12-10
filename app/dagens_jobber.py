@@ -32,7 +32,8 @@ def jobb_kort(job: Job, on_click) -> ft.Card:
     )
 
 
-def bygg_dagens_jobber(on_apne_jobb) -> ft.Column:
+def bygg_dagens_jobber(on_apne_jobb, tjeneste: JobService | None = None) -> ft.Column:
+    tjeneste = tjeneste or JobService()
     jobber = JobService().hent_dagens_jobber()
 
     if jobber:
