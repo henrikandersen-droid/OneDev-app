@@ -54,8 +54,8 @@ def main(page: ft.Page):
                                     weight=ft.FontWeight.BOLD,
                                 ),
                                 ft.Text(jobb.kunde, size=16),
-                                ft.Text(jobb.adresse, size=12),
-                                ft.Text(jobb.type, size=12),
+                                ft.Text(jobb.adresse, size=14),  # F37: minst 14 px tekst
+                                ft.Text(jobb.type, size=14),  # F37: minst 14 px tekst
                             ],
                             spacing=4,
                             expand=True,

@@ -45,12 +45,12 @@ API_URL = "http://127.0.0.1:8000/registreringer"
 # Farger
 BG = "#f5f5f4"
 INK = "#1c1917"
-MUTED = "#78716c"
+MUTED = "#57534E"  # F37: mørkere grå, kontrast 7:1 (krav 4.5:1)
 KORT = "#ffffff"
 LINJE = "#e7e5e4"
 ACCENT = "#f59e0b"
 ACCENT_SKYGGE = "#b45309"
-AMBER = "#d97706"
+AMBER = "#b45309"  # F37: oransje tekst hadde 2.9:1, nå 4.6:1
 GROENN = "#16a34a"
 ROED = "#dc2626"
 VALGT_BG = "#fffbeb"
@@ -171,7 +171,7 @@ def valg_kort(tekst, ikon, on_click, valgt=False):
 def felt(etikett, verdi):
     return ft.Container(
         content=ft.Column([
-            ft.Text(etikett.upper(), size=13, color=MUTED),
+            ft.Text(etikett.upper(), size=14, color=MUTED),  # F37: minst 14 px tekst
             ft.Text(verdi, size=20, weight=ft.FontWeight.W_600, color=INK),
         ], spacing=2),
         padding=ft.Padding.symmetric(vertical=12),
