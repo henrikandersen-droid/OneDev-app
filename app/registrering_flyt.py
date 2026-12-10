@@ -18,6 +18,24 @@ from innlogging import innlogget_bruker_id
 MONTOR_ID = 1
 """
 
+from geolokasjon import hent_posisjon_hvis_tillatt, lag_geolocator
+from posisjon import Posisjonslager
+
+_geo = {"geolocator": None}   # lages én gang, første gang noen registrerer
+
+
+async def lagre_posisjon(kunde: str):
+    """F42: Lagrer posisjonen KUN når montøren trykker «Registrer», og bare hvis
+    deling er slått på. Går det ikke å hente posisjon, lagres ingenting."""
+    print("F42: registrering for", kunde, "– deling på:", Posisjonslager().deling_på)   
+    if _geo["geolocator"] is None:
+        _geo["geolocator"] = lag_geolocator()
+    try:                                                                                 
+        print("F42: posisjon fra PC:", await _geo["geolocator"].get_current_position())  
+    except Exception as feil:                                                            
+        print("F42: feil:", feil)                                                        
+    await hent_posisjon_hvis_tillatt(_geo["geolocator"], Posisjonslager(), kunde)
+
 
 TIL_HVA_SKJEDDE = {
     "Ferdig": HvaSkjedde.FERDIG,
@@ -78,13 +96,14 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
         jobb_id = int(jobb.id.split("-")[1])
         reg = db.lagre_registrering(
             jobb_id,
-            montor_id
+            montor_id,
             TIL_HVA_SKJEDDE[tilstand["hva_skjedde"]],
             TIL_VIDERE[tilstand["neste_steg"]],
             sekunder_brukt=sekunder,
         )
         data = lag_registrering(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"])
         page.run_thread(lambda: send_til_kontoret(data))
+        page.run_task(lagre_posisjon, jobb.kunde)
         vis_kvittering(reg.id, sekunder)
 
     # ---------- kvittering med angre (F10) ----------
@@ -94,7 +113,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
         def angre(e):
             ferdig["stopp"] = True
-            if db.angre_registrering(reg_id,montor_id)
+            if db.angre_registrering(reg_id, montor_id):
                 page.show_dialog(ft.SnackBar(ft.Text("Registreringen er angret")))
                 tegn(hva_skjedde_skjerm())
             else:

@@ -16,6 +16,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from .models import (
     Bruker,
+    Feilmelding,
     HvaSkjedde,
     Jobb,
     JobbStatus,
@@ -127,6 +128,37 @@ def hent_alle_jobber(bruker_id: int) -> list[Jobb]:
             .options(selectinload(Jobb.kunde))
         )
         return list(s.exec(sporring).all())
+    
+def hent_mine_registreringer(bruker_id: int) -> list[Registrering]:
+    """Alle jobbregistreringene til brukeren, nyeste først (til Mine data)."""
+    with ny_session() as s:
+        sporring = (
+            select(Registrering)
+            .where(Registrering.bruker_id == bruker_id)
+            .order_by(Registrering.tidspunkt.desc())
+            .options(selectinload(Registrering.jobb).selectinload(Jobb.kunde))
+        )
+        return list(s.exec(sporring).all())
+
+
+def meld_feil(registrering_id: int, bruker_id: int, tekst: str) -> Feilmelding:
+    """Lagrer at montøren mener en registrering er feil, så kontoret kan rette den."""
+    tekst = tekst.strip()[:500]        # ingen tomme eller veldig lange meldinger
+    if not tekst:
+        raise ValueError("Skriv hva som er feil.")
+    with ny_session() as s:
+        melding = Feilmelding(registrering_id=registrering_id, bruker_id=bruker_id, tekst=tekst)
+        s.add(melding)
+        s.commit()
+        s.refresh(melding)
+        return melding
+
+
+def hent_meldte_feil(bruker_id: int) -> set[int]:
+    """Id-ene til registreringene brukeren har meldt feil på."""
+    with ny_session() as s:
+        return set(s.exec(select(Feilmelding.registrering_id)
+                          .where(Feilmelding.bruker_id == bruker_id)).all())
 
 def hent_jobb(jobb_id: int) -> Jobb | None:
     with ny_session() as s:
@@ -257,7 +289,7 @@ def marker_fulgt_opp(jobb_id: int) -> None:
             s.commit()
 
 def hent_kontorstatus(firma_id: int, dato: date | None = None) -> list[Jobb]:
-    """Alle jobbene i firmaet for en dag – det kontoret ser."""
+    """Alle jobbene i firmaet for en dag - det kontoret ser."""
     dato = dato or date.today()
     with ny_session() as s:
         sporring = (
