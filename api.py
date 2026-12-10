@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from datetime import datetime
+from datetime import date, datetime, time
 import sqlite3
 from pathlib import Path
 
@@ -146,6 +146,76 @@ def hent_henvendelser():
     tilkobling.close()
 
     return resultat
+
+
+# ---------------------------------------------------------------------------
+# F23: Sjefen legger inn dagsplan
+# ---------------------------------------------------------------------------
+
+class NyJobbIDagsplan(BaseModel):
+    montor_id: int
+    kunde_id: int
+    dato: date                 # «2026-12-10»
+    starttid: time             # «08:00»
+    sluttid: time              # «09:30»
+    oppdrag: str               # f.eks. «Bytte vindu, kjøkken»
+    opprettet_av_id: int | None = None
+
+
+def jobb_til_dict(jobb: Jobb) -> dict:
+    return {
+        "id": jobb.id,
+        "montor_id": jobb.montor_id,
+        "kunde_id": jobb.kunde_id,
+        "kunde": jobb.kunde.navn if jobb.kunde else None,
+        "adresse": jobb.kunde.gateadresse if jobb.kunde else None,
+        "dato": jobb.dato.isoformat(),
+        "starttid": jobb.starttid.strftime("%H:%M"),
+        "sluttid": jobb.sluttid.strftime("%H:%M"),
+        "oppdrag": jobb.oppdrag,
+        "rekkefolge": jobb.rekkefolge,
+        "status": jobb.status.value,
+    }
+
+
+@app.get("/montorer")
+def hent_montorer():
+    """Håndverkerne sjefen kan velge i skjemaet."""
+    return [{"id": b.id, "navn": b.navn} for b in db.hent_montorer()]
+
+
+@app.get("/kunder")
+def hent_kunder():
+    """Kundene sjefen kan velge i skjemaet."""
+    return [{"id": k.id, "navn": k.navn, "adresse": k.gateadresse} for k in db.hent_kunder()]
+
+
+@app.post("/dagsplan")
+def legg_til_i_dagsplan(jobb: NyJobbIDagsplan):
+    """Sjefen legger en jobb inn i dagsplanen til en håndverker."""
+    try:
+        ny = db.legg_til_i_dagsplan(
+            montor_id=jobb.montor_id,
+            kunde_id=jobb.kunde_id,
+            dato=jobb.dato,
+            starttid=jobb.starttid,
+            sluttid=jobb.sluttid,
+            oppdrag=jobb.oppdrag,
+            opprettet_av_id=jobb.opprettet_av_id,
+        )
+    except LookupError as feil:
+        raise HTTPException(status_code=404, detail=str(feil))
+    except ValueError as feil:
+        raise HTTPException(status_code=400, detail=str(feil))
+    return {"melding": "Jobben er lagt inn i dagsplanen", "jobb_id": ny.id}
+
+
+@app.get("/dagsplan/{montor_id}")
+def hent_dagsplan(montor_id: int, dato: date | None = None):
+    """Dagsplanen til én håndverker (i dag hvis ingen dato er gitt)."""
+    if db.hent_bruker(montor_id) is None:
+        raise HTTPException(status_code=404, detail=f"Fant ingen montør med id {montor_id}")
+    return [jobb_til_dict(j) for j in db.hent_dagens_jobber(montor_id, dato)]
 
 
 db.opprett_database()

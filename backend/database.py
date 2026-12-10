@@ -9,7 +9,7 @@ import hmac
 import os
 import secrets
 from pathlib import Path
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from dotenv import load_dotenv
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -24,6 +24,7 @@ from .models import (
     Videre,
     naa,
 )
+from .models import Kunde, Rolle  # F23
 
 load_dotenv()
 
@@ -335,3 +336,80 @@ def _sett_neste_jobb_som_naa(s: Session, ferdig_jobb: Jobb) -> None:
     if neste is not None:
         neste.status = JobbStatus.NAA
         s.add(neste)
+
+
+# ---------------------------------------------------------------------------
+# Sjef: legge inn dagsplan (F23)
+# ---------------------------------------------------------------------------
+
+def hent_montorer(firma_id: int | None = None) -> list[Bruker]:
+    """Aktive montører (håndverkere) som sjefen kan legge inn jobber for."""
+    with ny_session() as s:
+        sporring = select(Bruker).where(Bruker.rolle == Rolle.MONTOR, Bruker.aktiv == True)  # noqa: E712
+        if firma_id is not None:
+            sporring = sporring.where(Bruker.firma_id == firma_id)
+        return list(s.exec(sporring.order_by(Bruker.navn)).all())
+
+
+def hent_kunder(firma_id: int | None = None) -> list[Kunde]:
+    """Kundene sjefen kan velge mellom når en jobb legges inn."""
+    with ny_session() as s:
+        sporring = select(Kunde)
+        if firma_id is not None:
+            sporring = sporring.where(Kunde.firma_id == firma_id)
+        return list(s.exec(sporring.order_by(Kunde.navn)).all())
+
+
+def legg_til_i_dagsplan(
+    montor_id: int,
+    kunde_id: int,
+    dato: date,
+    starttid: time,
+    sluttid: time,
+    oppdrag: str,
+    opprettet_av_id: int | None = None,
+) -> Jobb:
+    """
+    Sjefen legger en jobb inn i dagsplanen til en montør.
+    Jobben havner i samme tabell som montørens «Dagens jobber» leser fra,
+    så den dukker opp i appen med en gang. Rekkefølgen settes etter starttid.
+    """
+    oppdrag = oppdrag.strip()
+    if not oppdrag:
+        raise ValueError("Skriv hva jobben gjelder.")
+    if sluttid <= starttid:
+        raise ValueError("Sluttid må være etter starttid.")
+
+    with ny_session() as s:
+        montor = s.get(Bruker, montor_id)
+        if montor is None or montor.rolle != Rolle.MONTOR:
+            raise LookupError(f"Fant ingen montør med id {montor_id}")
+        kunde = s.get(Kunde, kunde_id)
+        if kunde is None or kunde.firma_id != montor.firma_id:
+            raise LookupError(f"Fant ingen kunde med id {kunde_id}")
+
+        jobb = Jobb(
+            montor_id=montor_id,
+            kunde_id=kunde_id,
+            opprettet_av_id=opprettet_av_id,
+            dato=dato,
+            starttid=starttid,
+            sluttid=sluttid,
+            oppdrag=oppdrag,
+        )
+        s.add(jobb)
+        s.flush()
+
+        # Nummerer dagens jobber på nytt etter klokkeslett (jobb 1 av 5 osv.)
+        dagens = s.exec(
+            select(Jobb)
+            .where(Jobb.montor_id == montor_id, Jobb.dato == dato)
+            .order_by(Jobb.starttid, Jobb.id)
+        ).all()
+        for nummer, j in enumerate(dagens, start=1):
+            j.rekkefolge = nummer
+            s.add(j)
+
+        s.commit()
+        s.refresh(jobb)
+        return jobb
