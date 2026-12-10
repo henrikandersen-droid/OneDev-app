@@ -2,7 +2,7 @@
 Brukeren trykker på Ferdig, Ikke hjemme eller Ring tilbake.
 Ett trykk holder: valget sendes rett videre til neste skjerm
 (F8 «Hva skjer videre?»), så hele registreringen holder seg på maks 4 trykk.
-Nederst kan man i tillegg holde inne for å snakke, eller skrive (valgfritt)."""
+Nederst kan man i tillegg legge til bilde, snakke eller skrive (valgfritt)."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -72,8 +72,8 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
                      bilder: list[Bilde] | None = None,
                      notat: Notat | None = None) -> ft.Column:
     """on_valgt(hendelse) kalles med en gang brukeren trykker på et valg.
-    F13: bilder man tar eller velger havner i `bilder`, og talemelding
-    eller tekst havner i `notat`, så de kan sendes med registreringen etterpå."""
+    F13: bilder man tar eller velger havner i `bilder`, og det man
+    sier eller skriver havner i `notat`, så de kan sendes med registreringen etterpå."""
     if bilder is None:
         bilder = []
     if notat is None:
@@ -91,12 +91,14 @@ def bygg_hva_skjedde(jobb: Job, on_tilbake, on_valgt,
               for tekst, ikon, beskrivelse, _ in HENDELSER],
             # Bilde, tale eller tekst nederst, som i prototypen (valgfritt)
             ft.Container(height=10),
-            ft.Text("Vil du legge til bilde, si eller skrive mer? Gjør det før du velger over.",
+            ft.Text("Vil du legge til bilde, snakke eller skrive? Gjør det før du velger over.",
                     size=14, color="#777777"),
             bygg_notat(notat, foran=bilde_plass),
             bygg_bilder(bilder, knapp_plass=bilde_plass),
         ],
         spacing=14,
+        scroll=ft.ScrollMode.AUTO,  # ruller selv, så knappene nederst ikke skjules
+        expand=True,
     )
 
 
@@ -106,7 +108,6 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = BAKGRUNN
     page.padding = 20
-    page.scroll = ft.ScrollMode.AUTO
 
     tjeneste = JobService()
     jobber = tjeneste.hent_dagens_jobber()
@@ -129,14 +130,9 @@ def main(page: ft.Page):
 
     def valgt(jobb: Job, hendelse: str, bilder: list[Bilde], notat: Notat):
         # Her åpnes F8 «Hva skjer videre?» når den er koblet på
-        ekstra = []
-        if notat.talemelding:
-            ekstra.append("talemelding")
-        if notat.tekst.strip():
-            ekstra.append("tekst")
-        med = f" med {' og '.join(ekstra)}" if ekstra else ""
+        tekst = "" if notat.er_tomt() else " og tekst"
         page.show_dialog(ft.SnackBar(
-            ft.Text(f"Valgt: {hendelse} med {len(bilder)} bilde(r){med.replace(' med ', ', ')}. "
+            ft.Text(f"Valgt: {hendelse} med {len(bilder)} bilde(r){tekst}. "
                     "Neste skjerm (F8) kommer her.")
         ))
         vis_jobbkort(jobb)

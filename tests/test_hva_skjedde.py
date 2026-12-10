@@ -18,11 +18,10 @@ def lag_jobb(status: str = "pågår") -> Job:
 
 
 def notat_seksjon(skjerm: ft.Column) -> ft.Column:
-    """Seksjonen med Skriv og mikrofonen (hold inne)."""
+    """Seksjonen med Skriv og mikrofonen."""
     return next(c for c in skjerm.controls if isinstance(c, ft.Column)
                 and c.controls and isinstance(c.controls[0], ft.Row)
-                and any(isinstance(k, ft.GestureDetector)
-                        for k in c.controls[0].controls))
+                and any(k.data == "mikrofon" for k in c.controls[0].controls))
 
 
 def valg_bokser(skjerm: ft.Column) -> list[ft.Container]:

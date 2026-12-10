@@ -215,6 +215,7 @@ def bygg_bilder(bilder: list[Bilde], on_endret=None,
         knapp = bilde_knapp(len(bilder), vis_meny)
         forhandsvisninger = [forhandsvisning(b, fjern) for b in bilder]
         if knapp_plass is not None:
+            knapp.width = None  # like bred som Skriv og Snakk ved siden av
             knapp_plass.content = knapp
             rad = ft.Row(forhandsvisninger, spacing=10, wrap=True,
                          visible=bool(bilder))
