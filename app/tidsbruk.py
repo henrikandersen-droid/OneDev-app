@@ -21,8 +21,8 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db  # noqa: E402
 
-GRA = "#777777"
-GRONN = "#16A34A"
+GRA = "#666666"  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
+GRONN = "#15803D"  # F37: grønn tekst hadde 3:1 på lys grønn, nå 4.6:1
 GRONN_BAKGRUNN = "#DCFCE7"
 ROD = "#B42318"
 ROD_BAKGRUNN = "#FEE4E2"
@@ -93,11 +93,11 @@ def uke_kort(tittel: str, uke: Uke, uthevet: bool) -> ft.Container:
     return ft.Container(
         content=ft.Column(
             [
-                ft.Text(tittel.upper(), size=12, weight=ft.FontWeight.W_600,
+                ft.Text(tittel.upper(), size=14, weight=ft.FontWeight.W_600,  # F37: minst 14 px tekst
                         color=ORANSJE if uthevet else GRA),
                 ft.Text(varighet(uke.snitt_sek), size=26, weight=ft.FontWeight.BOLD,
                         color="white" if uthevet else MORK),
-                ft.Text("i snitt", size=13, color="#BBBBBB" if uthevet else GRA),
+                ft.Text("i snitt", size=14, color="#BBBBBB" if uthevet else GRA),  # F37: minst 14 px tekst (lys grå bare på mørkt kort, 9:1)
                 ft.Text(f"{uke.antall} registreringer", size=14,
                         color="white" if uthevet else MORK),
             ],
@@ -135,7 +135,7 @@ def registrering_rad(reg) -> ft.Container:
             [
                 ft.Column(
                     [ft.Text(reg.jobb.kunde.navn, size=15, weight=ft.FontWeight.W_600),
-                     ft.Text(f"{tid:%d.%m} kl. {tid:%H:%M}", size=13, color=GRA)],
+                     ft.Text(f"{tid:%d.%m} kl. {tid:%H:%M}", size=14, color=GRA)],  # F37: minst 14 px tekst
                     spacing=0, expand=True,
                 ),
                 ft.Text(varighet(reg.sekunder_brukt), size=15, weight=ft.FontWeight.BOLD),
@@ -174,7 +174,7 @@ def tidsbruk_side(registreringer, on_tilbake, idag: date | None = None) -> ft.Co
               [ft.Text("Ingen registreringer med målt tid ennå.", size=14, color=GRA)]),
             ft.Text("Tiden måles fra du trykker «Registrer» på jobbkortet til "
                     "registreringen er lagret. Bare du ser denne siden.",
-                    size=12, color="#9CA3AF"),
+                    size=14, color="#4B5563"),  # F37: lys grå hadde bare 2.5:1, nå 6.7:1 / F37: minst 14 px tekst
         ],
         spacing=12,
         scroll=ft.ScrollMode.AUTO,
