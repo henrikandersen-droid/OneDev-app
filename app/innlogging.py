@@ -10,6 +10,33 @@ from backend import database as db   # ENDRET: brukerne hentes fra app-databasen
 # NY: husker hvem som er logget inn, og hvilken app som skal starte etterpå
 _okt = {"bruker": None, "app": None}
 
+# Testbrukere fra seed.py, så man slipper å skrive inn brukernavn og passord.
+# Sett TESTBRUKERE = [] før appen tas i bruk på ordentlig.
+TESTBRUKERE = [("Ola", "ola"), ("Tor", "tor"), ("Lise", "lise")]
+TESTPASSORD = "1234"
+
+
+def testknapper(brukernavn: ft.TextField, passord: ft.TextField, logg_inn) -> ft.Column:
+    """Knapper som fyller inn en testbruker og logger inn med en gang."""
+    def velg(navn: str):
+        brukernavn.value = navn
+        passord.value = TESTPASSORD
+        logg_inn(None)
+
+    return ft.Column(
+        [
+            ft.Text("Logg inn som testbruker", size=14, color="#777777"),
+            ft.Row(
+                [ft.OutlinedButton(tekst, width=92, on_click=lambda e, b=bruker: velg(b))
+                 for tekst, bruker in TESTBRUKERE],
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=12,
+            ),
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        visible=bool(TESTBRUKERE),
+    )
+
 
 def innlogget_bruker_id() -> int:            # NY: brukes av job_service.py
     bruker = _okt["bruker"]
@@ -24,7 +51,7 @@ def innlogget_fornavn() -> str:              # NY: brukes av main.py (Hjem)
 def main(page: ft.Page):
     page.controls.clear()                    # NY: tom side (viktig ved logg ut)
     _okt["bruker"] = None                    # NY
-    page.title = "OneDevOS – Logg inn"
+    page.title = "OneDevOS - Logg inn"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = "#F4F4F4"
     page.padding = 30
@@ -84,6 +111,7 @@ def main(page: ft.Page):
                     on_click=logg_inn
                 ),
                 melding,
+                testknapper(brukernavn, passord, logg_inn),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=20,
