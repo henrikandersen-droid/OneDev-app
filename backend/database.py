@@ -232,6 +232,11 @@ def angre_registrering(registrering_id: int, bruker_id: int) -> bool:
             return False
 
         jobb = s.get(Jobb, reg.jobb_id)
+        # Svar fra kontoret og feilmeldinger hører til registreringen, så de slettes også.
+        for svar in s.exec(select(KontorSvar).where(KontorSvar.registrering_id == reg.id)).all():
+            s.delete(svar)
+        for melding in s.exec(select(Feilmelding).where(Feilmelding.registrering_id == reg.id)).all():
+            s.delete(melding)
         s.delete(reg)
         if jobb is not None:
             # Jobben som ble satt til «nå» etter registreringen, går tilbake til planlagt.
