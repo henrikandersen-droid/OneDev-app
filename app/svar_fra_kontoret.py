@@ -13,9 +13,7 @@ from backend import database as db
 from backend.models import HvaSkjedde, Videre
 from hjem import MORK, ORANSJE
 from veibeskrivelse import lag_veibeskrivelse_url
-
-# Ola (fra testdataene). Byttes ut når vi får innlogging.
-STANDARD_MONTOR_ID = 1
+from innlogging import innlogget_bruker_id
 
 # Samme tekster som montøren valgte i registreringen
 HVA_SKJEDDE_TEKST = {
@@ -100,8 +98,9 @@ def overskrift(tekst: str) -> ft.Text:
     return ft.Text(tekst, size=14, color="#777777", weight=ft.FontWeight.BOLD)
 
 
-def bygg_svar_fra_kontoret(bruker_id: int = STANDARD_MONTOR_ID) -> ft.Column:
+def bygg_svar_fra_kontoret(bruker_id: None = None) -> ft.Column:
     """Siden «Hendelser»: alle svar fra kontoret til montøren, delt i «I dag» og «Tidligere»."""
+    bruker_id = bruker_id or innlogget_bruker_id()
     db.opprett_database()
     alle_svar = db.hent_svar_til_montor(bruker_id)   # nyeste først
 
