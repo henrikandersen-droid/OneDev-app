@@ -14,7 +14,7 @@ from sqlmodel import Field, Relationship, SQLModel
 
 
 def naa() -> datetime:
-    """Nåværende tidspunkt i UTC (med tidssone – viktig for PostgreSQL senere)."""
+    """Nåværende tidspunkt i UTC (med tidssone - viktig for PostgreSQL senere)."""
     return datetime.now(timezone.utc)
 
 
@@ -68,6 +68,11 @@ class Bruker(SQLModel, table=True):
     aktiv: bool = True             # profilen lagres så lenge personen er ansatt
     opprettet: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))
 
+    # Innlogging (F14). Passordet lagres aldri i klartekst – bare en hash med salt.
+    brukernavn: str | None = Field(default=None, unique=True, index=True)
+    passord_hash: str | None = None
+    salt: str | None = None
+    
     firma: Firma = Relationship(back_populates="brukere")
     jobber: list["Jobb"] = Relationship(
         back_populates="montor",
@@ -129,7 +134,6 @@ class Registrering(SQLModel, table=True):
 
     jobb: Jobb = Relationship(back_populates="registreringer")
 
-
 class KontorSvar(SQLModel, table=True):
     """F22: Et svar fra kontoret på en registrering, f.eks. «Ny tid er booket»."""
     id: int | None = Field(default=None, primary_key=True)
@@ -137,3 +141,14 @@ class KontorSvar(SQLModel, table=True):
     tekst: str                         # f.eks. «Ny tid er booket»
     tidspunkt: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))
     lest: bool = False                 # blir True når montøren har sett svaret
+      
+class Feilmelding(SQLModel, table=True):
+    """
+    Montøren melder fra om at en registrering er feil (retten til retting, GDPR).
+    Kontoret ser på meldingen og retter registreringen.
+    """
+    id: int | None = Field(default=None, primary_key=True)
+    registrering_id: int = Field(foreign_key="registrering.id", index=True)
+    bruker_id: int = Field(foreign_key="bruker.id", index=True)
+    tekst: str                         # hva montøren mener er feil
+    tidspunkt: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))

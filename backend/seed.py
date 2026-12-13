@@ -10,9 +10,11 @@ Kjør fra prosjektmappen:
 import sys
 from datetime import date, time
 
+from sqlalchemy import inspect
+
 from sqlmodel import SQLModel, select
 
-from .database import engine, ny_session, opprett_database
+from .database import engine, ny_session, opprett_database, sett_passord
 from .models import Bruker, Firma, Jobb, JobbStatus, Kunde, Rolle
 
 
@@ -36,11 +38,14 @@ def fyll_testdata() -> None:
         s.refresh(firma)
 
         # --- Brukere ---
-        ola = Bruker(firma_id=firma.id, navn="Ola Hansen", telefon="+47 900 00 001", rolle=Rolle.MONTOR)
-        tor = Bruker(firma_id=firma.id, navn="Tor", telefon="+47 900 00 002", rolle=Rolle.SJEF)
-        lise = Bruker(firma_id=firma.id, navn="Lise", telefon="+47 900 00 003", rolle=Rolle.KONTOR)
+        ola = Bruker(firma_id=firma.id, navn="Ola Hansen", telefon="+47 900 00 001", rolle=Rolle.MONTOR, brukernavn="ola")
+        tor = Bruker(firma_id=firma.id, navn="Tor", telefon="+47 900 00 002", rolle=Rolle.SJEF, brukernavn="tor")
+        lise = Bruker(firma_id=firma.id, navn="Lise", telefon="+47 900 00 003", rolle=Rolle.KONTOR, brukernavn="lise")
         s.add_all([ola, tor, lise])
-
+        
+        for bruker in (ola, tor, lise):
+            sett_passord(bruker, "1234")
+           
         # --- Kunder ---
         per = Kunde(firma_id=firma.id, navn="Per Hansen", gateadresse="Kirkeveien 4")
         kari = Kunde(firma_id=firma.id, navn="Kari Nordmann", telefon="+47 912 34 567", gateadresse="Storgata 12")
@@ -74,8 +79,15 @@ def fyll_testdata() -> None:
         s.commit()
 
     print("Testdata lagt inn: Hansen Bygg AS, 3 brukere, 5 kunder og 5 jobber i dag.")
-    print("Brukere: Ola (id 1, montør), Tor (id 2, sjef), Lise (id 3, kontor).")
-
+    print("Brukere: ola, tor og lise – passord 1234.")
+    
+def har_gammel_database() -> bool:
+    """True hvis databasen er laget før innloggingen kom (mangler brukernavn)."""
+    tabeller = inspect(engine)
+    if not tabeller.has_table("bruker"):
+        return False
+    kolonner = [k["name"] for k in tabeller.get_columns("bruker")]
+    return "brukernavn" not in kolonner
 
 def ferske_testdata() -> None:
     """
@@ -87,6 +99,11 @@ def ferske_testdata() -> None:
 
     OBS: Sletter hele databasen når dagen er ny. Bruk bare med testdata.
     """
+    
+    if har_gammel_database():
+        print("Databasen mangler innlogging – lager den på nytt.")
+        nullstill()
+    
     fyll_testdata()
 
     with ny_session() as s:

@@ -29,10 +29,14 @@ from job_service import JobService
 from models import Job
 from backend import database as db
 from backend.models import HvaSkjedde, Videre
-from job_service import STANDARD_MONTOR_ID
+from innlogging import innlogget_bruker_id
+from hva_skjedde import bygg_hva_skjedde
 
-# Valgene håndverkeren kan gjøre (tekst, ikon). Endre her hvis dere vil ha andre valg.
-HVA_SKJEDDE = [("Ferdig", "✅"), ("Ikke hjemme", "🚪"), ("Ring tilbake", "📞")]
+"""
+from job_service import STANDARD_MONTOR_ID
+"""
+
+# Valgene på «Hva skjer videre?» (tekst, ikon). «Hva skjedde?» er Linas skjerm (hva_skjedde.py).
 NESTE_STEG = [("Ring fredag", "📅"), ("Ny avtale", "🔁"), ("Ingenting mer", "✔️")]
 
 # Samme adresse som hub.py bruker (127.0.0.1, ikke localhost: på Windows tar localhost ca. 2 sek ekstra)
@@ -108,7 +112,7 @@ def lagre_lokalt(jobb: Job, hva_skjedde: str, neste_steg: str, sekunder: float):
     """F9: Lagrer registreringen i databasen. Kaster feil hvis det ikke gikk."""
     return db.lagre_registrering(
         jobb_id=int(jobb.id.removeprefix("J-")),       # "J-3" -> 3
-        bruker_id=STANDARD_MONTOR_ID,
+        bruker_id=innlogget_bruker_id(),   # den som er logget inn (F14)
         hva_skjedde=TIL_HVA_SKJEDDE[hva_skjedde],
         videre=TIL_VIDERE[neste_steg],
         videre_tidspunkt=neste_fredag_kl_9() if neste_steg == "Ring fredag" else None,
@@ -225,7 +229,7 @@ def vis_velg_neste_steg(page: ft.Page):
             bunn(stor_knapp("👍 Registrer", registrer_trykket)),
         )
 
-    # ---------- skjerm 2: hva skjedde? ----------
+    # ---------- skjerm 2: hva skjedde? (Linas skjerm fra F7) ----------
     def vis_hva_skjedde(e=None):
         def velg(valg):
             trykk()  # trykk 2
@@ -233,21 +237,7 @@ def vis_velg_neste_steg(page: ft.Page):
             tilstand["neste_steg"] = None  # ingenting valgt når neste skjerm åpnes
             vis_neste_steg()
 
-        mikrofon = ft.Container(
-            content=ft.Row([ft.Text("🎙️", size=26),
-                            ft.Text("Hold inne for å snakke", size=18,
-                                    weight=ft.FontWeight.W_600, color="#ffffff")],
-                           alignment=ft.MainAxisAlignment.CENTER, spacing=12),
-            bgcolor=INK, border_radius=20, height=76,
-            on_long_press=lambda e: velg("Talemelding"),  # simulert tale, som i prototypen
-        )
-        tegn(
-            tilbake_knapp(vis_jobbkort),
-            overskrift("Hva skjedde?"),
-            dempet(f'{tilstand["jobb"].kunde} · {tilstand["jobb"].type}'),
-            *[valg_kort(t, i, lambda e, t=t: velg(t)) for t, i in HVA_SKJEDDE],
-            bunn(mikrofon),
-        )
+        tegn(bygg_hva_skjedde(tilstand["jobb"], on_tilbake=vis_jobbkort, on_valgt=velg))
 
     # ---------- skjerm 3: hva skjer videre? (denne brukerhistorien) ----------
     def vis_neste_steg(e=None):

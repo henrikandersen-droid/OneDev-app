@@ -10,10 +10,33 @@ from backend import database as db
 from backend.database import ANGRE_SEKUNDER
 from backend.models import HvaSkjedde, Videre
 from hva_skjedde import bygg_hva_skjedde
+from notat import Notat  # F7/F13: tekst eller tale (via tastaturet) på Hva skjedde?
 from velg_neste_steg import NESTE_STEG, dempet, lag_registrering, overskrift
 from velg_neste_steg import send_til_kontoret, stor_knapp, tilbake_knapp, valg_kort
+from innlogging import innlogget_bruker_id
 
+"""
 MONTOR_ID = 1
+"""
+
+from geolokasjon import hent_posisjon_hvis_tillatt, lag_geolocator
+from posisjon import Posisjonslager
+
+_geo = {"geolocator": None}   # lages én gang, første gang noen registrerer
+
+
+async def lagre_posisjon(kunde: str):
+    """F42: Lagrer posisjonen KUN når montøren trykker «Registrer», og bare hvis
+    deling er slått på. Går det ikke å hente posisjon, lagres ingenting."""
+    print("F42: registrering for", kunde, "– deling på:", Posisjonslager().deling_på)   
+    if _geo["geolocator"] is None:
+        _geo["geolocator"] = lag_geolocator()
+    try:                                                                                 
+        print("F42: posisjon fra PC:", await _geo["geolocator"].get_current_position())  
+    except Exception as feil:                                                            
+        print("F42: feil:", feil)                                                        
+    await hent_posisjon_hvis_tillatt(_geo["geolocator"], Posisjonslager(), kunde)
+
 
 TIL_HVA_SKJEDDE = {
     "Ferdig": HvaSkjedde.FERDIG,
@@ -28,8 +51,11 @@ TIL_VIDERE = {
 
 
 def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
+    montor_id = innlogget_bruker_id()   # den som er logget inn (F14)
     flate = ft.Container(expand=True)
-    tilstand = {"hva_skjedde": None, "neste_steg": None, "start": time.monotonic()}
+    tilstand = {"hva_skjedde": None, "neste_steg": None, "start": time.monotonic(),
+                # F7/F13: bilder og tekst fra Hva skjedde? (beholdes om man går tilbake)
+                "bilder": [], "notat": Notat()}
 
     def tegn(innhold):
         flate.content = innhold
@@ -37,7 +63,9 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
     # ---------- F7: Hva skjedde? (Lina) ----------
     def hva_skjedde_skjerm():
-        return bygg_hva_skjedde(jobb, on_tilbake=on_avbryt, on_valgt=valgt_hendelse)
+        return bygg_hva_skjedde(jobb, on_tilbake=on_avbryt, on_valgt=valgt_hendelse,
+                                # F7/F13: Bilde, Skriv og mikrofon nederst på skjermen
+                                bilder=tilstand["bilder"], notat=tilstand["notat"])
 
     def valgt_hendelse(hendelse):
         tilstand["hva_skjedde"] = hendelse
@@ -73,13 +101,17 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
         jobb_id = int(jobb.id.split("-")[1])
         reg = db.lagre_registrering(
             jobb_id,
-            MONTOR_ID,
+            montor_id,
             TIL_HVA_SKJEDDE[tilstand["hva_skjedde"]],
             TIL_VIDERE[tilstand["neste_steg"]],
             sekunder_brukt=sekunder,
+            # F7: det montøren skrev eller sa (via tastaturet). Bildene (F13)
+            # lagres ikke ennå, fordi databasen ikke har et felt for dem.
+            tekst=tilstand["notat"].tekst.strip() or None,
         )
         data = lag_registrering(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"])
         page.run_thread(lambda: send_til_kontoret(data))
+        page.run_task(lagre_posisjon, jobb.kunde)
         vis_kvittering(reg.id, sekunder)
 
     # ---------- kvittering med angre (F10) ----------
@@ -89,7 +121,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
 
         def angre(e):
             ferdig["stopp"] = True
-            if db.angre_registrering(reg_id, MONTOR_ID):
+            if db.angre_registrering(reg_id, montor_id):
                 page.show_dialog(ft.SnackBar(ft.Text("Registreringen er angret")))
                 tegn(hva_skjedde_skjerm())
             else:
