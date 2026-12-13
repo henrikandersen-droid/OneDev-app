@@ -20,6 +20,7 @@ from .models import (
     HvaSkjedde,
     Jobb,
     JobbStatus,
+    KontorSvar,
     Registrering,
     Videre,
     naa,
@@ -107,7 +108,7 @@ def hent_bruker_med_firma(bruker_id: int) -> Bruker | None:
 
 
 def hent_dagens_jobber(bruker_id: int, dato: date | None = None) -> list[Jobb]:
-    """Dagsplanen for én montør, sortert i rekkefølge. Kunden lastes med."""
+    """Dagsplanen for en montør, sortert i rekkefølge. Kunden lastes med."""
     dato = dato or date.today()
     with ny_session() as s:
         sporring = (
@@ -119,7 +120,7 @@ def hent_dagens_jobber(bruker_id: int, dato: date | None = None) -> list[Jobb]:
         return list(s.exec(sporring).all())
 
 def hent_alle_jobber(bruker_id: int) -> list[Jobb]:
-    """Alle jobbene til én montør (alle datoer), sortert etter dato og tid. Kunden lastes med."""
+    """Alle jobbene til en montør (alle datoer), sortert etter dato og tid. Kunden lastes med."""
     with ny_session() as s:
         sporring = (
             select(Jobb)
@@ -231,6 +232,11 @@ def angre_registrering(registrering_id: int, bruker_id: int) -> bool:
             return False
 
         jobb = s.get(Jobb, reg.jobb_id)
+        # Svar fra kontoret og feilmeldinger hører til registreringen, så de slettes også.
+        for svar in s.exec(select(KontorSvar).where(KontorSvar.registrering_id == reg.id)).all():
+            s.delete(svar)
+        for melding in s.exec(select(Feilmelding).where(Feilmelding.registrering_id == reg.id)).all():
+            s.delete(melding)
         s.delete(reg)
         if jobb is not None:
             # Jobben som ble satt til «nå» etter registreringen, går tilbake til planlagt.
@@ -304,6 +310,48 @@ def hent_kontorstatus(firma_id: int, dato: date | None = None) -> list[Jobb]:
             )
         )
         return list(s.exec(sporring).all())
+
+
+# ---------------------------------------------------------------------------
+# Svar fra kontoret (F22)
+# ---------------------------------------------------------------------------
+
+def lagre_kontor_svar(registrering_id: int, tekst: str) -> KontorSvar:
+    """Kontoret svarer på en registrering, f.eks. «Ny tid er booket»."""
+    with ny_session() as s:
+        if s.get(Registrering, registrering_id) is None:
+            raise ValueError(f"Fant ingen registrering med id {registrering_id}")
+
+        svar = KontorSvar(registrering_id=registrering_id, tekst=tekst.strip())
+        s.add(svar)
+        s.commit()
+        s.refresh(svar)
+        return svar
+
+
+def hent_svar_til_montor(bruker_id: int) -> list[tuple[KontorSvar, Registrering]]:
+    """Alle svar kontoret har sendt til en montør, nyeste først.
+    Registreringen (med jobb og kunde) følger med, så appen kan vise hvilken kunde svaret gjelder."""
+    with ny_session() as s:
+        sporring = (
+            select(KontorSvar, Registrering)
+            .join(Registrering, KontorSvar.registrering_id == Registrering.id)
+            .where(Registrering.bruker_id == bruker_id)
+            .order_by(KontorSvar.tidspunkt.desc())
+            .options(selectinload(Registrering.jobb).selectinload(Jobb.kunde))
+        )
+        return list(s.exec(sporring).all())
+
+
+def marker_svar_som_lest(svar_ider: list[int]) -> None:
+    """Montøren har sett disse svarene, så de vises ikke som nye lenger."""
+    with ny_session() as s:
+        for svar_id in svar_ider:
+            svar = s.get(KontorSvar, svar_id)
+            if svar is not None and not svar.lest:
+                svar.lest = True
+                s.add(svar)
+        s.commit()
 
 
 # ---------------------------------------------------------------------------
