@@ -4,6 +4,7 @@ og en knapp for å registrere hva som skjedde (F7)."""
 
 import flet as ft
 
+from hanske import maal, stor_knapp, tilbake_knapp
 from hjem import BAKGRUNN, MORK, ORANSJE
 from job_service import JobService
 from models import Job
@@ -26,7 +27,7 @@ def info_rad(ikon, tittel: str, verdi: str) -> ft.Container:
             spacing=14,
         ),
         bgcolor="white",
-        padding=18,
+        padding=ft.Padding.symmetric(horizontal=18, vertical=12),
         border_radius=18,
     )
 
@@ -47,17 +48,16 @@ def bygg_jobbkort(jobb: Job, nummer: int, antall: int,
             spacing=6,
         ),
         bgcolor=MORK,
-        padding=22,
+        padding=18,
         border_radius=22,
     )
 
-    registrer_knapp = ft.Button(
+    # F35: stor knapp som er lett å treffe med hansker
+    registrer_knapp = stor_knapp(
         "Registrer",
-        icon=ft.Icons.TOUCH_APP,
+        ft.Icons.TOUCH_APP,
         bgcolor=ORANSJE,
         color=MORK,
-        height=56,
-        width=float("inf"),
         # En ferdig jobb kan ikke registreres på nytt
         disabled=jobb.status == "ferdig",
         on_click=lambda e: on_registrer(jobb),
@@ -65,15 +65,18 @@ def bygg_jobbkort(jobb: Job, nummer: int, antall: int,
 
     return ft.Column(
         [
-            ft.TextButton("Tilbake", icon=ft.Icons.ARROW_BACK,
-                          on_click=lambda e: on_tilbake()),
+            tilbake_knapp(lambda e: on_tilbake()),
             topp,
             info_rad(ft.Icons.LOCATION_ON, "Adresse", jobb.adresse),
             info_rad(ft.Icons.SCHEDULE, "Tidspunkt", f"{jobb.tidspunkt:%H:%M}"),
             info_rad(ft.Icons.BUILD, "Oppdrag", jobb.type),
             registrer_knapp,
         ],
-        spacing=14,
+        # Kortene over knappen er bare tekst, så de kan stå tett
+        spacing=12,
+        # F35: med store knapper kan siden bli høyere enn skjermen
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
     )
 
 

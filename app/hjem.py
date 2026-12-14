@@ -61,6 +61,7 @@ def neste_jobb_kort(jobb: Job | None, nummer: int, antall: int,
         bgcolor=MORK,
         padding=22,
         border_radius=22,
+        # F35: hele kortet er én stor knapp, lett å treffe med hansker
         on_click=lambda e: on_apne_jobb(jobb),
     )
 
