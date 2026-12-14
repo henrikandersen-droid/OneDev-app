@@ -17,6 +17,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from backend import database as db  # noqa: E402
 from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
 from mine_data import bygg_mine_data  # noqa: E402
+from tidsbruk import bygg_tidsbruk  # noqa: E402  F34: Tidsbruk-siden
 
 GRA_TEKST = "#777777"
 ROD = "#D92D20"
@@ -119,7 +120,7 @@ def melding(e, tekst: str):
     e.page.show_dialog(ft.SnackBar(ft.Text(tekst)))
 
 
-def profil_side(profil: dict, on_mine_data) -> ft.Column:
+def profil_side(profil: dict, on_mine_data, on_tidsbruk=None) -> ft.Column:
     """Profil med navn, rolle, firma og valgene under."""
     undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
 
@@ -143,6 +144,10 @@ def profil_side(profil: dict, on_mine_data) -> ft.Column:
             valg_kort(ft.Icons.VERIFIED_USER_OUTLINED, "Mine data", on_mine_data,
                       undertekst="Se hva som lagres om deg",
                       ikon_farge=BLA, ikon_bakgrunn=BLA_BAKGRUNN),
+            # F34: se hvor lang tid registreringene tar, denne uka mot forrige
+            *([valg_kort(ft.Icons.TIMER_OUTLINED, "Tidsbruk", on_tidsbruk,
+                         undertekst="Hvor lang tid registreringene tar")]
+              if on_tidsbruk else []),
             valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
                       lambda e: melding(e, "Innstillinger kommer senere.")),
             valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
@@ -181,7 +186,8 @@ def bygg_profil(bruker_id: int | None = None) -> ft.Container:
     side = ft.Container(expand=True)
 
     def vis_profil(e=None):
-        side.content = profil_side(profil, on_mine_data=vis_mine_data)
+        side.content = profil_side(profil, on_mine_data=vis_mine_data,
+                                   on_tidsbruk=vis_tidsbruk)  # F34
         if e:
             side.update()
 
@@ -191,6 +197,11 @@ def bygg_profil(bruker_id: int | None = None) -> ft.Container:
             on_tilbake=lambda: vis_profil(True),
             on_profil=vis_opplysninger,
         )
+        side.update()
+
+    # F34: Tidsbruk-siden. «Tilbake» går til Profil.
+    def vis_tidsbruk(e):
+        side.content = bygg_tidsbruk(bruker_id, on_tilbake=lambda: vis_profil(True))
         side.update()
 
     def vis_opplysninger():
