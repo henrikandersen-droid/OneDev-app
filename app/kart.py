@@ -93,7 +93,7 @@ def bygg_kart() -> ft.Column:
     # Vis advarsel i stedet for å krasje hvis en adresse ikke ble funnet
     if ikke_funnet:
         kontroller.append(ft.Text(f"Fant ikke adressen for: {', '.join(ikke_funnet)}",
-                                  color=ft.Colors.ORANGE))
+                                  color="#B45309"))  # F37: advarsel hadde 2:1, nå 4.6:1
 
     return ft.Column(expand=True, controls=kontroller)
 

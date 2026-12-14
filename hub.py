@@ -1,7 +1,9 @@
 import flet as ft
 import json
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.error import URLError
+
+from hub_dagsplan import bygg_dagsplan_skjema  # F23
 
 
 API_URL = "http://127.0.0.1:8000/registreringer"
@@ -21,6 +23,25 @@ def main(page: ft.Page):
         except URLError as feil:
             print("Kunne ikke hente registreringer:", feil)
             return None
+
+    def send_svar(registrering_id, tekstfelt):
+        """F22: Sender svaret fra kontoret til API-et."""
+        if not tekstfelt.value or not tekstfelt.value.strip():
+            return
+        data = json.dumps({"tekst": tekstfelt.value}).encode("utf-8")
+        foresporsel = Request(
+            f"{API_URL}/{registrering_id}/svar",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(foresporsel):
+                pass
+        except URLError as feil:
+            print("Kunne ikke sende svar:", feil)
+            return
+        vis_registreringer()  # last listen på nytt, så svaret vises
 
     def vis_registreringer(e=None):
         registreringer = hent_registreringer()
@@ -60,6 +81,14 @@ def main(page: ft.Page):
                                 ft.Text(
                                     f"Registrert: {registrering['opprettet']}"
                                 ),
+                                # F22: svar til montøren
+                                ft.Text(
+                                    f"Svar sendt: {registrering['svar']}",
+                                    color="green",
+                                ) if registrering.get("svar") else ft.Text(
+                                    "Ikke svart ennå", color="#777777"
+                                ),
+                                lag_svarfelt(registrering["id"]),
                             ],
                             spacing=8,
                         ),
@@ -71,6 +100,22 @@ def main(page: ft.Page):
 
         page.update()
 
+    def lag_svarfelt(registrering_id):
+        """F22: Tekstfelt og knapp for å svare montøren."""
+        tekstfelt = ft.TextField(
+            hint_text="Skriv svar, f.eks. «Ny tid er booket»",
+            expand=True,
+        )
+        return ft.Row(
+            [
+                tekstfelt,
+                ft.Button(
+                    "Send svar",
+                    on_click=lambda e: send_svar(registrering_id, tekstfelt),
+                ),
+            ]
+        )
+
     liste = ft.Column(spacing=12)
 
     page.add(
@@ -80,6 +125,7 @@ def main(page: ft.Page):
             weight=ft.FontWeight.BOLD,
             color="#183153",
         ),
+        bygg_dagsplan_skjema(page),  # F23: sjefen legger inn dagsplan
         ft.Text(
             "Kontorhub – Registreringer fra feltet",
             size=20,

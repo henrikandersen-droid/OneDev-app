@@ -13,11 +13,11 @@ import flet as ft
 from hanske import maal
 from hjem import MORK, ORANSJE
 
-GRA = "#9E9E9E"
+GRA = "#666666"  # F37: mørkere grå, kontrast 5.7:1 (krav 4.5:1)
 
 # Hvor synlige knappene er: den valgte er helt skarp, de andre blir svakere.
 SYNLIG_VALGT = 1.0
-SYNLIG_IKKE_VALGT = 0.35
+SYNLIG_IKKE_VALGT = 1.0  # F37: 35 % synlig grå ga ca. 1.4:1. Valgt side vises med mørk farge og fet tekst
 
 # Myk overgang når man bytter side (i millisekunder).
 OVERGANG = ft.Animation(200, ft.AnimationCurve.EASE_OUT)

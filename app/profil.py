@@ -18,8 +18,9 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from backend import database as db  # noqa: E402
 from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
 from mine_data import bygg_mine_data  # noqa: E402
+from tidsbruk import bygg_tidsbruk  # noqa: E402  F34: Tidsbruk-siden
 
-GRA_TEKST = "#777777"
+GRA_TEKST = "#666666"  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
 ROD = "#D92D20"
 BLA = "#2F6FED"
 BLA_BAKGRUNN = "#E6EEFF"
@@ -52,7 +53,7 @@ def hent_profil(bruker_id: int) -> dict:
 def avatar(navn: str) -> ft.Container:
     """Rund, oransje sirkel med initialene."""
     return ft.Container(
-        content=ft.Text(initialer(navn), size=26, color="white",
+        content=ft.Text(initialer(navn), size=26, color=MORK,  # F37: hvit på oransje hadde 2:1, mørk tekst gir 5.3:1
                         weight=ft.FontWeight.BOLD),
         width=72,
         height=72,
@@ -87,7 +88,7 @@ def valg_kort(ikon, tittel: str, on_click, undertekst: str | None = None,
                 ),
                 ft.Column(tekster, spacing=2, expand=True,
                           alignment=ft.MainAxisAlignment.CENTER),
-                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#BBBBBB") if pil else ft.Container(),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color="#767676") if pil else ft.Container(),  # F37: pil-ikon, kontrast 4:1 (krav 3:1)
             ],
             spacing=14,
         ),
@@ -105,7 +106,7 @@ def info_kort(etikett: str, verdi: str) -> ft.Container:
     return ft.Container(
         content=ft.Column(
             [
-                ft.Text(etikett.upper(), size=12, color=GRA_TEKST, weight=ft.FontWeight.W_600),
+                ft.Text(etikett.upper(), size=14, color=GRA_TEKST, weight=ft.FontWeight.W_600),  # F37: minst 14 px tekst
                 ft.Text(verdi, size=18, weight=ft.FontWeight.W_600),
             ],
             spacing=2,
@@ -170,7 +171,8 @@ def melding(e, tekst: str):
     e.page.show_dialog(ft.SnackBar(ft.Text(tekst)))
 
 
-def profil_side(profil: dict, on_mine_data, on_hanskemodus=lambda: None) -> ft.Column:
+def profil_side(profil: dict, on_mine_data, on_tidsbruk=None,
+                on_hanskemodus=lambda: None) -> ft.Column:
     """Profil med navn, rolle, firma og valgene under."""
     undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
 
@@ -194,6 +196,10 @@ def profil_side(profil: dict, on_mine_data, on_hanskemodus=lambda: None) -> ft.C
             valg_kort(ft.Icons.VERIFIED_USER_OUTLINED, "Mine data", on_mine_data,
                       undertekst="Se hva som lagres om deg",
                       ikon_farge=BLA, ikon_bakgrunn=BLA_BAKGRUNN),
+            # F34: se hvor lang tid registreringene tar, denne uka mot forrige
+            *([valg_kort(ft.Icons.TIMER_OUTLINED, "Tidsbruk", on_tidsbruk,
+                         undertekst="Hvor lang tid registreringene tar")]
+              if on_tidsbruk else []),
             hanskemodus_kort(on_hanskemodus),
             valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
                       lambda e: melding(e, "Innstillinger kommer senere.")),
@@ -247,7 +253,8 @@ def bygg_profil(bruker_id: int | None = None,
 
     def vis_profil(e=None):
         side.content = profil_side(profil, on_mine_data=vis_mine_data,
-                                   on_hanskemodus=hanskemodus_endret)
+                                   on_tidsbruk=vis_tidsbruk,  # F34
+                                   on_hanskemodus=hanskemodus_endret)  # F35
         if e:
             side.update()
 
@@ -257,6 +264,11 @@ def bygg_profil(bruker_id: int | None = None,
             on_tilbake=lambda: vis_profil(True),
             on_profil=vis_opplysninger,
         )
+        side.update()
+
+    # F34: Tidsbruk-siden. «Tilbake» går til Profil.
+    def vis_tidsbruk(e):
+        side.content = bygg_tidsbruk(bruker_id, on_tilbake=lambda: vis_profil(True))
         side.update()
 
     def vis_opplysninger():

@@ -10,6 +10,7 @@ from hjem import BAKGRUNN, bygg_hjem
 from models import Job
 from dagens_jobber import bygg_dagens_jobber
 from job_service import JobService
+from svar_fra_kontoret import bygg_svar_fra_kontoret
 from jobbkort import bygg_jobbkort
 from meny import bygg_meny
 from profil import bygg_profil
@@ -20,7 +21,7 @@ def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
         [
             ft.Text(tittel, size=26, weight=ft.FontWeight.BOLD),
-            ft.Text(tekst, size=16, color="#777777"),
+            ft.Text(tekst, size=16, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
         ],
         spacing=8,
     )
@@ -53,7 +54,7 @@ def main(page: ft.Page):
                 innhold.content = lag_jobbkort(neste, tilbake_til="hjem")
 
         elif side == "hendelser":
-            innhold.content = plassholder("Hendelser", "Her kommer dagens registreringer.")
+            innhold.content = bygg_svar_fra_kontoret()
 
         elif side == "profil":
             # F35: når hanskemodus endres, tegnes siden og menyen på nytt
