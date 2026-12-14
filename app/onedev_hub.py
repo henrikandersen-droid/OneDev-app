@@ -1,6 +1,7 @@
 """F25: Vise feltappen i OneDev-huben.
 Huben samler appene på ett sted med meny til venstre.
-Feltappen vises i en telefonramme med de samme skjermene som main.py."""
+Feltappen vises i en telefonramme med de samme skjermene som main.py.
+F26: Menyen viser bare appene firmaet har lagt til i Appkatalogen."""
 import json
 import urllib.request
 from datetime import date
@@ -15,10 +16,13 @@ from meny import bygg_meny
 from profil import bygg_profil
 from registrering_flyt import bygg_registrering
 from kalde_henvendelser import bygg_kald_varsel
+from appkatalog_side import bygg_appkatalog
+from backend.appkatalog import har_tilgang, installerte_apper
 
 TELEFON_BREDDE = 390
 TELEFON_HOYDE = 720
 API_URL = "http://127.0.0.1:8000/registreringer"
+FIRMA_ID = 1  # F26: huben har ikke innlogging ennå, så vi bruker firmaet fra seed (Hansen Bygg AS)
 STATUS_FARGER = {
     "planlagt": "#DCE6F1",
     "pågår": "#FFF0CC",
@@ -143,7 +147,8 @@ def bygg_kontorstatus():
         [
             ft.Text("Kontorstatus", size=24, weight=ft.FontWeight.BOLD),
             ft.Text("Dagens jobber " + date.today().strftime("%d.%m.%Y")),
-            bygg_kald_varsel(),          # F24
+            # F24, F26: varselet vises bare hvis firmaet har godkjent tilgangen
+            bygg_kald_varsel() if har_tilgang(FIRMA_ID, "kontorstatus", "kalde_henvendelser") else ft.Container(),
             tall,
             liste,
         ],
@@ -188,29 +193,38 @@ def main(page: ft.Page):
 
     visning = ft.Container(expand=True, padding=24, alignment=ft.Alignment.TOP_CENTER)
 
-    def velg_app(e):
-        valg = e.control.selected_index
-        if valg == 0:
-            visning.content = bygg_feltapp(page)
-        elif valg == 1:
-            visning.content = bygg_kontorstatus()
+    # F26: menyen viser bare appene firmaet har lagt til, pluss Appkatalog nederst
+    APPER = {
+        "feltappen": (ft.Icons.PHONE_ANDROID, "Feltappen", lambda: bygg_feltapp(page)),
+        "kontorstatus": (ft.Icons.DASHBOARD_OUTLINED, "Kontorstatus", bygg_kontorstatus),
+        "registreringer": (ft.Icons.INBOX_OUTLINED, "Registreringer", bygg_registreringer),
+    }
+    synlige = []
+
+    rail = ft.NavigationRail(selected_index=0, label_type=ft.NavigationRailLabelType.ALL)
+
+    def vis(indeks):
+        rail.selected_index = indeks
+        if indeks < len(synlige):
+            visning.content = APPER[synlige[indeks]][2]()
         else:
-            visning.content = bygg_registreringer()
+            visning.content = bygg_appkatalog(page, FIRMA_ID, on_endret=oppdater_meny)
         page.update()
 
-    rail = ft.NavigationRail(
-        selected_index=0,
-        label_type=ft.NavigationRailLabelType.ALL,
-        destinations=[
-            ft.NavigationRailDestination(icon=ft.Icons.PHONE_ANDROID, label="Feltappen"),
-            ft.NavigationRailDestination(icon=ft.Icons.DASHBOARD_OUTLINED, label="Kontorstatus"),
-            ft.NavigationRailDestination(icon=ft.Icons.INBOX_OUTLINED, label="Registreringer"),
-        ],
-        on_change=velg_app,
-    )
+    def oppdater_meny():
+        synlige.clear()
+        synlige.extend(a for a in installerte_apper(FIRMA_ID) if a in APPER)
+        rail.destinations = [
+            ft.NavigationRailDestination(icon=APPER[a][0], label=APPER[a][1]) for a in synlige
+        ] + [ft.NavigationRailDestination(icon=ft.Icons.APPS, label="Appkatalog")]
+        rail.selected_index = len(synlige)  # bli stående på Appkatalog etter endring
+        page.update()
 
-    visning.content = bygg_feltapp(page)
+    rail.on_change = lambda e: vis(e.control.selected_index)
+
+    oppdater_meny()
     page.add(ft.Row([rail, ft.VerticalDivider(width=1), visning], expand=True))
+    vis(0)
 
 
 if __name__ == "__main__":
