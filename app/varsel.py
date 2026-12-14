@@ -5,11 +5,12 @@ import flet as ft
 
 from hanske import maal
 
-from avstand import GRENSE_METER, avstand_meter, skal_varsle
+from avstand import avstand_meter, skal_varsle
 from geokoding import finn_koordinater
 from job_service import JobService
 from jobbkort import bygg_jobbkort
 from posisjon import Posisjonslager
+from innstillinger_lager import Innstillinger  # F44
 
 
 def main(page: ft.Page):
@@ -23,6 +24,9 @@ def main(page: ft.Page):
 
     kunde_pos = finn_koordinater(jobb.adresse)  # bare adressen sendes, ikke kundenavnet
     deling_pa = Posisjonslager().deling_på       # bryteren fra F15 (Marius)
+    innstillinger = Innstillinger()                     # F44: valgene fra Innstillinger
+    varsel_pa = innstillinger.hent("varsel_naar_jeg_drar")
+    grense = innstillinger.hent("varsel_avstand_meter")
     tilstand = {
         "har_vaert_der": False,
         "registrert": jobb.status == "ferdig",
@@ -101,12 +105,12 @@ def main(page: ft.Page):
             return
         meter = avstand_meter(*kunde_pos, *min_pos)
         avstand_tekst.value = f"Avstand til kunden: {meter:.0f} m"
-        if meter <= GRENSE_METER:
+        if meter <= grense:
             tilstand["har_vaert_der"] = True
             tilstand["varslet"] = False  # nytt besøk kan gi nytt varsel
-        if not tilstand["varslet"] and skal_varsle(
+        if varsel_pa and not tilstand["varslet"] and skal_varsle(
             kunde_pos, min_pos, tilstand["har_vaert_der"],
-            tilstand["registrert"], deling_pa,
+            tilstand["registrert"], deling_pa, grense,
         ):
             tilstand["varslet"] = True  # varsle bare én gang
             vis_varsel()

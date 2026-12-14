@@ -10,3 +10,5 @@ storage/
 posisjon_data.json
 # F35: valget for hanskemodus
 hanskemodus.json
+# F44: lokale innstillinger
+innstillinger.json

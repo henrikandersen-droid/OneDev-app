@@ -15,13 +15,15 @@ def avstand_meter(lat1, lon1, lat2, lon2):
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def skal_varsle(kunde_pos, min_pos, har_vaert_der, registrert, deling_pa):
-    "True hvis montøren har dratt fra kunden uten å registrere"
+def skal_varsle(kunde_pos, min_pos, har_vaert_der, registrert, deling_pa,
+                grense=GRENSE_METER):
+    """True hvis montøren har dratt fra kunden uten å registrere.
+    grense: avstanden i meter, kan endres i Innstillinger (F44)."""
     if not deling_pa or registrert or not har_vaert_der:
         return False
     if kunde_pos is None or min_pos is None:
         return False  # mangler posisjon, så vi varsler ikke
-    return avstand_meter(*kunde_pos, *min_pos) > GRENSE_METER
+    return avstand_meter(*kunde_pos, *min_pos) > grense
 
 
 if __name__ == "__main__":
