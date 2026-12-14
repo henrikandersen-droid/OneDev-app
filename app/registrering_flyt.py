@@ -11,8 +11,8 @@ from backend.database import ANGRE_SEKUNDER
 from backend.models import HvaSkjedde, Videre
 from hva_skjedde import bygg_hva_skjedde
 from notat import Notat  # F7/F13: tekst eller tale (via tastaturet) på Hva skjedde?
-from velg_neste_steg import NESTE_STEG, dempet, lag_registrering, overskrift
-from velg_neste_steg import send_til_kontoret, stor_knapp, tilbake_knapp, valg_kort
+from velg_neste_steg import NESTE_STEG, dempet, overskrift
+from velg_neste_steg import stor_knapp, tilbake_knapp, valg_kort
 from innlogging import innlogget_bruker_id
 
 """
@@ -95,7 +95,7 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
             spacing=12,
         ))
 
-    # ---------- lagre og sende ----------
+    # ---------- lagre ----------
     def registrer():
         sekunder = max(1, round(time.monotonic() - tilstand["start"]))
         jobb_id = int(jobb.id.split("-")[1])
@@ -109,8 +109,8 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
             # lagres ikke ennå, fordi databasen ikke har et felt for dem.
             tekst=tilstand["notat"].tekst.strip() or None,
         )
-        data = lag_registrering(jobb, tilstand["hva_skjedde"], tilstand["neste_steg"])
-        page.run_thread(lambda: send_til_kontoret(data))
+        # Appen og API-et bruker samme database, så kontoret ser registreringen
+        # i huben uten at vi sender den til API-et i tillegg.
         page.run_task(lagre_posisjon, jobb.kunde)
         vis_kvittering(reg.id, sekunder)
 
