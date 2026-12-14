@@ -98,7 +98,7 @@ def lagre_mine_data(bruker_id: int, mappe: str | Path, posisjon: dict | None = N
     """Lagrer dataene som en JSON-fil i mappen og returnerer stien."""
     mappe = Path(mappe)
     mappe.mkdir(parents=True, exist_ok=True)
-       fil = mappe / f"mine_data_{datetime.now():%Y-%m-%d_%H%M%S}.json"  # lokal tid i filnavnet
+    fil = mappe / f"mine_data_{datetime.now():%Y-%m-%d_%H%M%S}.json"  # lokal tid i filnavnet
     data = samle_mine_data(bruker_id, posisjon)
     fil.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return fil
