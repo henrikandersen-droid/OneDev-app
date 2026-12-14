@@ -134,6 +134,14 @@ class Registrering(SQLModel, table=True):
 
     jobb: Jobb = Relationship(back_populates="registreringer")
 
+class KontorSvar(SQLModel, table=True):
+    """F22: Et svar fra kontoret på en registrering, f.eks. «Ny tid er booket»."""
+    id: int | None = Field(default=None, primary_key=True)
+    registrering_id: int = Field(foreign_key="registrering.id", index=True)  # svaret gjelder denne registreringen
+    tekst: str                         # f.eks. «Ny tid er booket»
+    tidspunkt: datetime = Field(default_factory=naa, sa_type=DateTime(timezone=True))
+    lest: bool = False                 # blir True når montøren har sett svaret
+      
 class Feilmelding(SQLModel, table=True):
     """
     Montøren melder fra om at en registrering er feil (retten til retting, GDPR).

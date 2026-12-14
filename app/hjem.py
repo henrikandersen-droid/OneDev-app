@@ -64,6 +64,23 @@ def neste_jobb_kort(jobb: Job | None, nummer: int, antall: int,
         on_click=lambda e: on_apne_jobb(jobb),
     )
 
+def fremdrift(ferdige: int, antall: int) -> ft.Column:
+    """«Dagens fremdrift» med en oransje linje som fylles når jobber registreres."""
+    andel = ferdige / antall if antall else 0
+    return ft.Column(
+        [
+            ft.Row(
+                [
+                    ft.Text("Dagens fremdrift", size=15, color="#777777"),
+                    ft.Text(f"{ferdige} av {antall} jobber", size=15, color="#777777"),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            ft.ProgressBar(value=andel, color=ORANSJE, bgcolor="#E5E5E5",
+                           bar_height=8, border_radius=4),
+        ],
+        spacing=6,
+    )
 
 def tall_boks(antall: int, tekst: str) -> ft.Container:
     return ft.Container(
@@ -95,6 +112,7 @@ def bygg_hjem(navn: str, on_apne_jobb, tjeneste: JobService | None = None,
         [
             ft.Text(hilsen(naa), size=18, color="#777777"),
             ft.Text(f"{navn} 👋", size=30, weight=ft.FontWeight.BOLD),
+            fremdrift(ferdige, len(jobber)),
             neste_jobb_kort(neste, nummer, len(jobber), on_apne_jobb),
             ft.Row(
                 [

@@ -9,11 +9,19 @@ import flet as ft  # noqa: E402
 
 from hva_skjedde import bygg_hva_skjedde, registrer_hendelse  # noqa: E402
 from models import Job  # noqa: E402
+from notat import Notat  # noqa: E402
 
 
 def lag_jobb(status: str = "pågår") -> Job:
     return Job("J-1", "Test AS", "Storgata 1, 0155 Oslo",
                datetime.combine(date.today(), time(10)), "Service", status)
+
+
+def notat_seksjon(skjerm: ft.Column) -> ft.Column:
+    """Seksjonen med Skriv og mikrofonen."""
+    return next(c for c in skjerm.controls if isinstance(c, ft.Column)
+                and c.controls and isinstance(c.controls[0], ft.Row)
+                and any(k.data == "mikrofon" for k in c.controls[0].controls))
 
 
 def valg_bokser(skjerm: ft.Column) -> list[ft.Container]:
@@ -65,6 +73,19 @@ class TestHvaSkjeddeSkjerm(unittest.TestCase):
         skjerm = bygg_hva_skjedde(jobb, lambda: None, lambda h: None)
         valg_bokser(skjerm)[0].on_click(None)
         self.assertEqual(jobb.status, "pågår")
+
+    def test_tale_og_skriv_er_under_valgene(self):
+        skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None)
+        seksjon = notat_seksjon(skjerm)
+        siste_valg = valg_bokser(skjerm)[-1]
+        self.assertGreater(skjerm.controls.index(seksjon),
+                           skjerm.controls.index(siste_valg))
+
+    def test_notatet_som_sendes_inn_brukes(self):
+        notat = Notat(tekst="Ringte på to ganger")
+        skjerm = bygg_hva_skjedde(lag_jobb(), lambda: None, lambda h: None, notat=notat)
+        felt = [c for c in notat_seksjon(skjerm).controls if isinstance(c, ft.TextField)]
+        self.assertEqual(felt[0].value, "Ringte på to ganger")
 
 
 if __name__ == "__main__":

@@ -30,13 +30,13 @@ from models import Job
 from backend import database as db
 from backend.models import HvaSkjedde, Videre
 from innlogging import innlogget_bruker_id
+from hva_skjedde import bygg_hva_skjedde
 
 """
 from job_service import STANDARD_MONTOR_ID
 """
 
-# Valgene håndverkeren kan gjøre (tekst, ikon). Endre her hvis dere vil ha andre valg.
-HVA_SKJEDDE = [("Ferdig", "✅"), ("Ikke hjemme", "🚪"), ("Ring tilbake", "📞")]
+# Valgene på «Hva skjer videre?» (tekst, ikon). «Hva skjedde?» er Linas skjerm (hva_skjedde.py).
 NESTE_STEG = [("Ring fredag", "📅"), ("Ny avtale", "🔁"), ("Ingenting mer", "✔️")]
 
 # Samme adresse som hub.py bruker (127.0.0.1, ikke localhost: på Windows tar localhost ca. 2 sek ekstra)
@@ -229,7 +229,7 @@ def vis_velg_neste_steg(page: ft.Page):
             bunn(stor_knapp("👍 Registrer", registrer_trykket)),
         )
 
-    # ---------- skjerm 2: hva skjedde? ----------
+    # ---------- skjerm 2: hva skjedde? (Linas skjerm fra F7) ----------
     def vis_hva_skjedde(e=None):
         def velg(valg):
             trykk()  # trykk 2
@@ -237,21 +237,7 @@ def vis_velg_neste_steg(page: ft.Page):
             tilstand["neste_steg"] = None  # ingenting valgt når neste skjerm åpnes
             vis_neste_steg()
 
-        mikrofon = ft.Container(
-            content=ft.Row([ft.Text("🎙️", size=26),
-                            ft.Text("Hold inne for å snakke", size=18,
-                                    weight=ft.FontWeight.W_600, color="#ffffff")],
-                           alignment=ft.MainAxisAlignment.CENTER, spacing=12),
-            bgcolor=INK, border_radius=20, height=76,
-            on_long_press=lambda e: velg("Talemelding"),  # simulert tale, som i prototypen
-        )
-        tegn(
-            tilbake_knapp(vis_jobbkort),
-            overskrift("Hva skjedde?"),
-            dempet(f'{tilstand["jobb"].kunde} · {tilstand["jobb"].type}'),
-            *[valg_kort(t, i, lambda e, t=t: velg(t)) for t, i in HVA_SKJEDDE],
-            bunn(mikrofon),
-        )
+        tegn(bygg_hva_skjedde(tilstand["jobb"], on_tilbake=vis_jobbkort, on_valgt=velg))
 
     # ---------- skjerm 3: hva skjer videre? (denne brukerhistorien) ----------
     def vis_neste_steg(e=None):
