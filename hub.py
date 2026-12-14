@@ -3,6 +3,8 @@ import json
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 
+from hub_dagsplan import bygg_dagsplan_skjema  # F23
+
 
 API_URL = "http://127.0.0.1:8000/registreringer"
 
@@ -123,6 +125,7 @@ def main(page: ft.Page):
             weight=ft.FontWeight.BOLD,
             color="#183153",
         ),
+        bygg_dagsplan_skjema(page),  # F23: sjefen legger inn dagsplan
         ft.Text(
             "Kontorhub – Registreringer fra feltet",
             size=20,
