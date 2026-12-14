@@ -18,6 +18,7 @@ from backend import database as db  # noqa: E402
 from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
 from mine_data import bygg_mine_data  # noqa: E402
 from tidsbruk import bygg_tidsbruk  # noqa: E402  F34: Tidsbruk-siden
+from innstillinger import bygg_innstillinger  # noqa: E402  F44: Innstillinger-siden
 
 GRA_TEKST = "#666666"  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
 ROD = "#D92D20"
@@ -120,7 +121,8 @@ def melding(e, tekst: str):
     e.page.show_dialog(ft.SnackBar(ft.Text(tekst)))
 
 
-def profil_side(profil: dict, on_mine_data, on_tidsbruk=None) -> ft.Column:
+def profil_side(profil: dict, on_mine_data, on_tidsbruk=None,
+                on_innstillinger=None) -> ft.Column:
     """Profil med navn, rolle, firma og valgene under."""
     undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
 
@@ -149,7 +151,7 @@ def profil_side(profil: dict, on_mine_data, on_tidsbruk=None) -> ft.Column:
                          undertekst="Hvor lang tid registreringene tar")]
               if on_tidsbruk else []),
             valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
-                      lambda e: melding(e, "Innstillinger kommer senere.")),
+                      on_innstillinger or (lambda e: melding(e, "Innstillinger kommer senere."))),  # F44
             valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
                       lambda e: melding(e, "Varsler kommer senere.")),
             valg_kort(ft.Icons.LOGOUT, "Logg ut",
@@ -187,7 +189,8 @@ def bygg_profil(bruker_id: int | None = None) -> ft.Container:
 
     def vis_profil(e=None):
         side.content = profil_side(profil, on_mine_data=vis_mine_data,
-                                   on_tidsbruk=vis_tidsbruk)  # F34
+                                   on_tidsbruk=vis_tidsbruk,  # F34
+                                   on_innstillinger=vis_innstillinger)  # F44
         if e:
             side.update()
 
@@ -202,6 +205,11 @@ def bygg_profil(bruker_id: int | None = None) -> ft.Container:
     # F34: Tidsbruk-siden. «Tilbake» går til Profil.
     def vis_tidsbruk(e):
         side.content = bygg_tidsbruk(bruker_id, on_tilbake=lambda: vis_profil(True))
+        side.update()
+
+    # F44: Innstillinger-siden. «Tilbake» går til Profil.
+    def vis_innstillinger(e):
+        side.content = bygg_innstillinger(on_tilbake=lambda: vis_profil(True))
         side.update()
 
     def vis_opplysninger():
