@@ -6,9 +6,11 @@ og gir montøren mulighet til å se, laste ned og be om sletting av dataene sine
 * Profil og Jobbregistreringer hentes fra databasen (backend/).
 * Posisjon bruker Posisjonslager og skjermene fra F15 (posisjonsdeling.py).
 * Bilder og talemeldinger lagres ikke ennå, så de viser 0.
+* Last ned og be om sletting (F16, Raymond) bruker backend/mine_data.py.
 """
 
 import sys
+from dataclasses import asdict
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -19,6 +21,9 @@ from hanske import maal, tilbake_knapp
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from backend import database as db  # noqa: E402
+from backend.mine_data import (  # noqa: E402
+    apen_sletteforesporsel, be_om_sletting as lagre_sletteforesporsel, lagre_mine_data,
+)
 from posisjon import Posisjonslager  # noqa: E402
 from posisjonsdeling import (  # noqa: E402
     posisjon_kort, posisjon_skjerm, sist_slettet_boks, slettefrist_rad,
@@ -284,10 +289,23 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
             spacing=10, scroll=ft.ScrollMode.AUTO, expand=True,
         ))
 
+    def last_ned(e):
+        """F16: Lagrer alt som er lagret om montøren som en JSON-fil i Nedlastinger."""
+        posisjon = {"deling_på": lager.deling_på,
+                    "punkter": [asdict(p) for p in lager.punkter()]}
+        try:
+            fil = lagre_mine_data(bruker_id, Path.home() / "Downloads", posisjon)
+        except OSError:
+            melding(page, "Kunne ikke lagre filen. Prøv igjen.")
+            return
+        melding(page, f"Lagret i Nedlastinger: {fil.name}")
+
     def be_om_sletting(e):
         def send(e):
+            lagre_sletteforesporsel(bruker_id)        # F16: lagres, så kontoret kan følge opp
             page.pop_dialog()
             melding(page, "Forespørselen er sendt til kontoret.")
+            vis_oversikt()
 
         page.show_dialog(ft.AlertDialog(
             title=ft.Text("Be om sletting?"),
@@ -305,6 +323,7 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
     # -- oversikten --
     def vis_oversikt(e=None):
         registreringer = db.tell_registreringer(bruker_id)
+        sletting = apen_sletteforesporsel(bruker_id)   # F16: venter en forespørsel på kontoret?
 
         vis(ft.Column(
             [
@@ -337,13 +356,17 @@ def bygg_mine_data(page: ft.Page, bruker_id: int, on_tilbake, on_profil) -> ft.C
                         alignment=ft.MainAxisAlignment.CENTER,
                     ),
                     bgcolor=TEKST, height=maal().hovedknapp, border_radius=16,
-                    on_click=kommer_senere("Nedlasting"),
+                    on_click=last_ned,                # F16
                 ),
                 ft.TextButton(
                     content=ft.Text("Be om sletting av mine data", color=ROD,
                                     weight=ft.FontWeight.W_600),
                     height=maal().trykk_min,        # F35
                     on_click=be_om_sletting,
+                ) if sletting is None else ft.Text(   # F16: ikke send samme forespørsel to ganger
+                    f"Du ba om sletting {db.lokal_tid(sletting.tidspunkt):%d.%m.%Y}. "
+                    "Kontoret følger det opp.",
+                    size=15, color=GRA, text_align=ft.TextAlign.CENTER,
                 ),
                 lenke_kort("Slettefrister", vis_slettefrister),
                 lenke_kort("Hvem har sett dataene dine", kommer_senere("Tilgangsloggen")),
