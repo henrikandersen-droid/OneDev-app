@@ -29,7 +29,7 @@ def main(page: ft.Page):
         prefix_icon=ft.Icons.LOCK,
     )
 
-    melding = ft.Text(color="red")
+    melding = ft.Text(color="#B42318")  # F37: feilmelding i mørkere rød, 6:1
 
     def vis_hjem(bruker):
 

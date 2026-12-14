@@ -16,7 +16,7 @@ def info_rad(ikon, tittel: str, verdi: str) -> ft.Container:
                 ft.Icon(ikon, color=ORANSJE, size=26),
                 ft.Column(
                     [
-                        ft.Text(tittel, size=14, color="#777777"),
+                        ft.Text(tittel, size=14, color="#666666"),  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
                         ft.Text(verdi, size=18, weight=ft.FontWeight.W_600),
                     ],
                     spacing=2,

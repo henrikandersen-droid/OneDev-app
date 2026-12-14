@@ -168,8 +168,8 @@ def main(page: ft.Page):
                 neste_handling,
                 ft.Text(
                     "Du kan redigere teksten før du lagrer.",
-                    size=12,
-                    color="grey",
+                    size=14,  # F37: minst 14 px tekst
+                    color="#4B5563",  # F37: grå tekst hadde 2.4:1, nå 6.7:1
                 ),
                 lagre_knapp,
             ],

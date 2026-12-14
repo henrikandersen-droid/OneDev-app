@@ -9,11 +9,11 @@ import flet as ft
 
 from hjem import MORK, ORANSJE
 
-GRA = "#9E9E9E"
+GRA = "#666666"  # F37: mørkere grå, kontrast 5.7:1 (krav 4.5:1)
 
 # Hvor synlige knappene er: den valgte er helt skarp, de andre blir svakere.
 SYNLIG_VALGT = 1.0
-SYNLIG_IKKE_VALGT = 0.35
+SYNLIG_IKKE_VALGT = 1.0  # F37: 35 % synlig grå ga ca. 1.4:1. Valgt side vises med mørk farge og fet tekst
 
 # Myk overgang når man bytter side (i millisekunder).
 OVERGANG = ft.Animation(200, ft.AnimationCurve.EASE_OUT)
@@ -35,7 +35,7 @@ def vanlig_knapp(navn: str, ikon, tekst: str, valgt: bool, on_velg) -> ft.Contai
         content=ft.Column(
             [
                 ft.Icon(ikon, color=farge, size=28),
-                ft.Text(tekst, size=13, color=farge,
+                ft.Text(tekst, size=13, color=farge,  # F37: beholdt 13 px, med 14 px fikk ikke «Hendelser» plass på én linje
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
             spacing=4,
@@ -65,7 +65,7 @@ def registrer_knapp(valgt: bool, on_velg) -> ft.Container:
                     shadow=ft.BoxShadow(blur_radius=18, color="#66F5A623",
                                         offset=ft.Offset(0, 4)),
                 ),
-                ft.Text("Registrer", size=13, color=MORK if valgt else GRA,
+                ft.Text("Registrer", size=13, color=MORK if valgt else GRA,  # F37: beholdt 13 px, som de andre menytekstene
                         weight=ft.FontWeight.BOLD if valgt else ft.FontWeight.W_500),
             ],
             spacing=2,

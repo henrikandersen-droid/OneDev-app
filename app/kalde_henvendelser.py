@@ -62,7 +62,7 @@ def bygg_kald_varsel(firma_id: int = FIRMA_ID) -> ft.Container:
         rad.controls = [
             ft.Column([ft.Text(jobb.kunde.navn, weight=ft.FontWeight.BOLD),
                        ft.Text(f"Frist {frist.astimezone():%d.%m kl. %H:%M}",
-                               size=12, color="#526174")], spacing=2, expand=True),
+                               size=14, color="#526174")], spacing=2, expand=True),  # F37: minst 14 px tekst
             ft.OutlinedButton("Fulgt opp", icon=ft.Icons.CHECK,
                               on_click=lambda e, r=rad, j=jobb.id: fulgt_opp(r, j)),
         ]
