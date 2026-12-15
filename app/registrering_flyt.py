@@ -2,6 +2,7 @@
 Bruker skjermene til Lina (F7) og Aya (F8). Brukes av huben (F25)."""
 import asyncio
 import time
+import uuid
 
 import flet as ft
 
@@ -15,6 +16,7 @@ from notat import Notat  # F7/F13: tekst eller tale (via tastaturet) på Hva skj
 from velg_neste_steg import NESTE_STEG, dempet, overskrift
 from velg_neste_steg import stor_knapp, tilbake_knapp, valg_kort
 from innlogging import innlogget_bruker_id
+from offline_ko import LAGRET_LOKALT
 
 """
 MONTOR_ID = 1
@@ -51,7 +53,24 @@ TIL_VIDERE = {
 }
 
 
-def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
+def til_kontoret(reg, lokal_id: str) -> dict:
+    """F18: Det som sendes til kontoret (samme felt som Jobbregistrering i api.py).
+    registrering_id gjør at API-et ikke lagrer den to ganger."""
+    return {
+        "lokal_id": lokal_id,
+        "registrering_id": reg.id,
+        "jobb_id": reg.jobb_id,
+        "bruker_id": reg.bruker_id,
+        "hva_skjedde": reg.hva_skjedde.value,
+        "videre": reg.videre.value,
+        "sekunder_brukt": reg.sekunder_brukt,
+    }
+
+
+def bygg_registrering(page, jobb, on_avbryt, on_ferdig, ko=None, on_ko_endret=None):
+    """ko: F18-køen (offline_ko.RegistreringsKo). Med kø sendes registreringen
+    til kontoret, eller legges i kø hvis det ikke er nett.
+    on_ko_endret: kalles når køen er endret, så appen kan vise «Uten nett»-stripen."""
     montor_id = innlogget_bruker_id()   # den som er logget inn (F14)
     flate = ft.Container(expand=True)
     tilstand = {"hva_skjedde": None, "neste_steg": None, "start": time.monotonic(),
@@ -110,19 +129,36 @@ def bygg_registrering(page, jobb, on_avbryt, on_ferdig):
             # lagres ikke ennå, fordi databasen ikke har et felt for dem.
             tekst=tilstand["notat"].tekst.strip() or None,
         )
-        # Appen og API-et bruker samme database, så kontoret ser registreringen
-        # i huben uten at vi sender den til API-et i tillegg.
-        page.run_task(lagre_posisjon, jobb.kunde)
-        vis_kvittering(reg.id, sekunder)
+        page.run_task(lagre_posisjon, jobb.kunde)   # F42
+        lokal_id = str(uuid.uuid4())
+        if ko is not None:
+            # F18: send nå, eller legg i kø til nettet er tilbake.
+            # Appen og API-et bruker samme database, så registrering_id gjør
+            # at API-et ikke lagrer den to ganger.
+            data = til_kontoret(reg, lokal_id)
+
+            def send():
+                if ko.registrer(data) == LAGRET_LOKALT:
+                    page.show_dialog(ft.SnackBar(ft.Text(
+                        "Du har ikke nett. Registreringen er lagret på telefonen "
+                        "og sendes når du får nett igjen.")))
+                if on_ko_endret:
+                    on_ko_endret()
+                page.update()
+
+            page.run_thread(send)
+        vis_kvittering(reg.id, sekunder, lokal_id)
 
     # ---------- kvittering med angre (F10) ----------
-    def vis_kvittering(reg_id, sekunder):
+    def vis_kvittering(reg_id, sekunder, lokal_id):
         ferdig = {"stopp": False}
         nedtelling = ft.Text("Du kan angre i " + str(ANGRE_SEKUNDER) + " sek")
 
         def angre(e):
             ferdig["stopp"] = True
             if db.angre_registrering(reg_id, montor_id):
+                if ko is not None and ko.fjern(lokal_id) and on_ko_endret:
+                    on_ko_endret()      # F18: angret før den ble sendt
                 page.show_dialog(ft.SnackBar(ft.Text("Registreringen er angret")))
                 tegn(hva_skjedde_skjerm())
             else:
