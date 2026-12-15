@@ -1,3 +1,4 @@
+import asyncio
 import sys
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import flet as ft
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.seed import ferske_testdata
-from hjem import BAKGRUNN, bygg_hjem
+from hjem import BAKGRUNN, MORK, ORANSJE, bygg_hjem
 from models import Job
 from dagens_jobber import bygg_dagens_jobber
 from job_service import JobService
@@ -16,6 +17,10 @@ from meny import bygg_meny
 from profil import bygg_profil
 from innlogging import innlogget_fornavn, med_innlogging
 from registrering_flyt import bygg_registrering
+from offline_ko import RegistreringsKo
+
+# F18: hvor ofte appen prøver å sende registreringer som venter (sekunder).
+PROV_IGJEN_SEKUNDER = 10
 
 def plassholder(tittel: str, tekst: str) -> ft.Column:
     return ft.Column(
@@ -35,6 +40,30 @@ def main(page: ft.Page):
     innhold = ft.Container(expand=True, padding=20)   # siden som vises
     meny = ft.Container()                             # menyen nederst
     valgt = {"side": "hjem"}                          # hvilken knapp som er valgt
+
+    # F18: registreringer som venter på nett, og stripen som viser det.
+    ko = RegistreringsKo()
+    nett_tekst = ft.Text("", size=15, color=MORK, weight=ft.FontWeight.W_600,
+                         expand=True)
+    nett_stripe = ft.Container(
+        content=ft.Row([ft.Icon(ft.Icons.CLOUD_OFF, color=MORK), nett_tekst],
+                       spacing=10),
+        bgcolor=ORANSJE,
+        padding=ft.Padding.symmetric(horizontal=20, vertical=12),
+        visible=False,
+    )
+
+    def oppdater_nett_stripe() -> bool:
+        """Viser stripen øverst når noe venter på å bli sendt.
+        Returnerer True hvis stripen ble endret."""
+        antall = ko.antall_ventende()
+        for_ = (nett_stripe.visible, nett_tekst.value)
+        nett_stripe.visible = antall > 0
+        if antall == 1:
+            nett_tekst.value = "Uten nett · 1 registrering venter. Sendes automatisk."
+        else:
+            nett_tekst.value = f"Uten nett · {antall} registreringer venter. Sendes automatisk."
+        return for_ != (nett_stripe.visible, nett_tekst.value)
     
     def vis(side: str):
         """Viser siden som hører til knappen man trykket på."""
@@ -83,11 +112,32 @@ def main(page: ft.Page):
             page, jobb,
             on_avbryt=lambda: vis(valgt["side"]),
             on_ferdig=lambda: vis("registrer"),
+            ko=ko,                                  # F18: kø når det ikke er nett
+            on_ko_endret=oppdater_nett_stripe,
         )
         page.update()
         
-    page.add(ft.Column([innhold, meny], expand=True, spacing=0))
+    async def prov_a_sende_jevnlig():
+        """F18: Prøver å sende det som venter, hvert 10. sekund, så lenge appen er åpen."""
+        while True:
+            sendt = 0
+            if ko.antall_ventende() > 0:
+                sendt = await asyncio.to_thread(ko.send_ventende)
+            endret = oppdater_nett_stripe()
+            if sendt:
+                page.show_dialog(ft.SnackBar(ft.Text(
+                    f"Nett igjen! {sendt} registrering(er) er sendt til kontoret.")))
+            if endret or sendt:
+                try:
+                    page.update()
+                except Exception:
+                    return      # appen er lukket
+            await asyncio.sleep(PROV_IGJEN_SEKUNDER)
+
+    page.add(ft.Column([nett_stripe, innhold, meny], expand=True, spacing=0))
+    oppdater_nett_stripe()
     vis("hjem")
+    page.run_task(prov_a_sende_jevnlig)
 
 if __name__ == "__main__":
     ferske_testdata()

@@ -72,6 +72,16 @@ class TestLagreRegistreringer(unittest.TestCase):
                 "jobb_id": 9999, "bruker_id": self.bruker_id, "hva_skjedde": "ferdig"})
         self.assertEqual(svar.status_code, 404)
 
+    def test_f18_samme_registrering_lagres_ikke_to_ganger(self):
+        # Appen har lagret den selv (uten nett), og sender den senere med id-en.
+        reg = db.lagre_registrering(self.jobb_id, self.bruker_id, "ferdig")
+        with TestClient(api.app) as klient:
+            svar = klient.post("/registreringer", json={
+                "registrering_id": reg.id, "jobb_id": self.jobb_id,
+                "bruker_id": self.bruker_id, "hva_skjedde": "ferdig"})
+            self.assertEqual(svar.status_code, 200)
+            self.assertEqual(len(klient.get("/registreringer").json()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

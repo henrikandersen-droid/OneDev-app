@@ -43,6 +43,9 @@ class Jobbregistrering(BaseModel):
     hva_skjedde: HvaSkjedde
     videre: Videre = Videre.INGENTING_MER
     sekunder_brukt: int | None = None
+    # F18: id-en appen allerede har lagret den med. Appen og API-et bruker
+    # samme database, så da skal den ikke lagres en gang til.
+    registrering_id: int | None = None
 
 
 class NyttSvar(BaseModel):
@@ -78,6 +81,11 @@ def til_hub(reg: Registrering, svar: str | None = None) -> dict:
 
 @app.post("/registreringer")
 def opprett_registrering(registrering: Jobbregistrering):
+    if registrering.registrering_id is not None:
+        with db.ny_session() as s:
+            if s.get(Registrering, registrering.registrering_id) is not None:
+                return {"melding": "Registreringen finnes allerede",
+                        "registrering_id": registrering.registrering_id}
     try:
         reg = db.lagre_registrering(
             jobb_id=registrering.jobb_id,

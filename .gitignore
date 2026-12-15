@@ -12,3 +12,6 @@ posisjon_data.json
 hanskemodus.json
 # F44: lokale innstillinger
 innstillinger.json
+# F18: registreringer som venter på nett
+registrering_ko.json
+registrering_ko.*.json
