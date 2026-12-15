@@ -47,11 +47,18 @@ def fyll_testdata() -> None:
             sett_passord(bruker, "1234")
            
         # --- Kunder ---
-        per = Kunde(firma_id=firma.id, navn="Per Hansen", gateadresse="Kirkeveien 4")
-        kari = Kunde(firma_id=firma.id, navn="Kari Nordmann", telefon="+47 912 34 567", gateadresse="Storgata 12")
-        ali = Kunde(firma_id=firma.id, navn="Ali Rahman", telefon="+47 934 56 789", gateadresse="Parkveien 7")
-        ingrid = Kunde(firma_id=firma.id, navn="Ingrid Berg", gateadresse="Fjordgata 21")
-        jonas = Kunde(firma_id=firma.id, navn="Jonas Lie", gateadresse="Sagveien 3")
+        # Ekte adresser i Oslo med postnummer, så kartet (F2) finner riktig sted.
+        # Uten postnummer valgte Kartverket første treff i Norge (f.eks. Storgata 12 i Elverum).
+        per = Kunde(firma_id=firma.id, navn="Per Hansen", gateadresse="Kirkegata 4",
+                    postnummer="0153", sted="Oslo")
+        kari = Kunde(firma_id=firma.id, navn="Kari Nordmann", telefon="+47 912 34 567",
+                     gateadresse="Storgata 12", postnummer="0155", sted="Oslo")
+        ali = Kunde(firma_id=firma.id, navn="Ali Rahman", telefon="+47 934 56 789",
+                    gateadresse="Parkveien 7", postnummer="0350", sted="Oslo")
+        ingrid = Kunde(firma_id=firma.id, navn="Ingrid Berg", gateadresse="Thorvald Meyers gate 40",
+                       postnummer="0555", sted="Oslo")
+        jonas = Kunde(firma_id=firma.id, navn="Jonas Lie", gateadresse="Sagveien 3",
+                      postnummer="0458", sted="Oslo")
         s.add_all([per, kari, ali, ingrid, jonas])
         s.commit()
 

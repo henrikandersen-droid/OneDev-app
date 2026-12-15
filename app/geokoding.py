@@ -1,4 +1,5 @@
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -9,10 +10,20 @@ API_URL = "https://ws.geonorge.no/adresser/v1/sok"
 def finn_koordinater(adresse: str) -> tuple[float, float] | None:
     """Gjør om en adresse til (breddegrad, lengdegrad).
     Returnerer None hvis adressen ikke finnes eller API-et ikke svarer."""
-    # Prøv hele adressen først, deretter bare gate + nummer (før kommaet)
-    for sok in (adresse, adresse.split(",")[0]):
+    gate = adresse.split(",")[0].strip()
+    postnummer = re.search(r"\b\d{4}\b", adresse)
+
+    if postnummer:
+        # Søk på gate + nummer, men bare innenfor postnummeret. Ellers velger
+        # Kartverket første treff i hele Norge (Storgata 12 ga Elverum, ikke Oslo).
+        sok_liste = [{"sok": gate, "postnummer": postnummer.group()}]
+    else:
+        # Uten postnummer: prøv hele adressen, deretter bare gate + nummer
+        sok_liste = [{"sok": adresse}, {"sok": gate}]
+
+    for parametre in sok_liste:
         # Sikkerhet: HTTPS + URL-koding av adressen
-        url = API_URL + "?" + urllib.parse.urlencode({"sok": sok, "treffPerSide": 1})
+        url = API_URL + "?" + urllib.parse.urlencode({**parametre, "treffPerSide": 1})
         try:
             # Sikkerhet: tidsavbrudd så appen ikke henger
             with urllib.request.urlopen(url, timeout=5) as svar:
@@ -32,5 +43,4 @@ def finn_koordinater(adresse: str) -> tuple[float, float] | None:
 if __name__ == "__main__":
     print(finn_koordinater("Storgata 12, 0155 Oslo"))
     print(finn_koordinater("Thorvald Meyers gate 40, 0555 Oslo"))
-    print(finn_koordinater("Denne adressen finnes ikke 999"))
     print(finn_koordinater("Denne adressen finnes ikke 999"))
