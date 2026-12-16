@@ -261,4 +261,5 @@ def hent_dagsplan(montor_id: int, dato: date | None = None):
 
 
 db.opprett_database()
+db.slett_gamle_registreringer()   # F48: sletter registreringer eldre enn 5 år hver gang API-et starter
 opprett_henvendelse_database()
