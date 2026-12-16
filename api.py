@@ -96,6 +96,9 @@ def opprett_registrering(registrering: Jobbregistrering):
         )
     except ValueError as feil:
         raise HTTPException(status_code=404, detail=str(feil))
+    except PermissionError as feil:
+        # F45: jobben tilhører en annen montør
+        raise HTTPException(status_code=403, detail=str(feil))
     return {"melding": "Registrering lagret", "registrering_id": reg.id}
 
 

@@ -176,6 +176,184 @@ def hent_jobb(jobb_id: int) -> Jobb | None:
         return s.exec(sporring).first()
 
 
+"""
+Databasekobling og funksjoner for Tommeltrykk.
+
+Alt appen trenger for å hente og lagre data går via funksjonene her,
+slik at resten av koden aldri trenger å vite hvilken database som brukes.
+"""
+import hashlib
+import hmac
+import os
+import secrets
+from pathlib import Path
+from datetime import date, datetime, time, timedelta, timezone
+from dotenv import load_dotenv
+from sqlalchemy.orm import selectinload
+from sqlmodel import Session, SQLModel, create_engine, select
+
+from .models import (
+    Bruker,
+    Feilmelding,
+    HvaSkjedde,
+    Jobb,
+    JobbStatus,
+    KontorSvar,
+    Registrering,
+    Videre,
+    naa,
+)
+from .models import Kunde, Rolle  # F23
+
+load_dotenv()
+
+# Leses fra .env hvis den finnes, ellers brukes en lokal SQLite-fil.
+# Når dere senere bytter til PostgreSQL, endrer dere bare DATABASE_URL i .env.
+# app.db ligger alltid i prosjektmappen, uansett hvilken mappe appen eller API-et startes fra.
+PROSJEKTMAPPE = Path(__file__).resolve().parent.parent
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", f"sqlite:///{(PROSJEKTMAPPE / 'app.db').as_posix()}"
+)
+
+# check_same_thread=False trengs fordi API-et kan bruke SQLite fra flere tråder.
+_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, echo=False, connect_args=_connect_args)
+
+ANGRE_SEKUNDER = 5
+
+
+def opprett_database() -> None:
+    """Lager alle tabellene hvis de ikke finnes fra før."""
+    SQLModel.metadata.create_all(engine)
+
+
+def ny_session() -> Session:
+    return Session(engine)
+
+
+# Innlogging (F14)
+
+def lag_passord_hash(passord: str, salt: str) -> str:
+    """Gjør passordet om til en hash (samme metode som F14 brukte)."""
+    return hashlib.pbkdf2_hmac(
+        "sha256", passord.encode("utf-8"), bytes.fromhex(salt), 200_000
+    ).hex()
+
+
+def sett_passord(bruker: Bruker, passord: str) -> None:
+    """Gir brukeren et nytt passord. Bare hashen og saltet lagres."""
+    bruker.salt = secrets.token_hex(16)
+    bruker.passord_hash = lag_passord_hash(passord, bruker.salt)
+
+
+def logg_inn(brukernavn: str, passord: str) -> Bruker | None:
+    """
+    Sjekker brukernavn og passord. Returnerer brukeren hvis det stemmer,
+    ellers None. Brukere som ikke lenger er ansatt (aktiv=False), slipper ikke inn.
+    """
+    with ny_session() as s:
+        bruker = s.exec(
+            select(Bruker).where(Bruker.brukernavn == brukernavn.strip().lower())
+        ).first()
+
+    if bruker is None or not bruker.aktiv or not bruker.passord_hash:
+        return None
+
+    riktig = hmac.compare_digest(
+        lag_passord_hash(passord, bruker.salt), bruker.passord_hash
+    )
+    return bruker if riktig else None
+
+# Montør
+
+def tell_registreringer(bruker_id: int) -> int:
+    """Hvor mange jobbregistreringer som er lagret om brukeren (til Mine data)."""
+    with ny_session() as s:
+        return len(s.exec(select(Registrering.id).where(Registrering.bruker_id == bruker_id)).all())
+
+def hent_bruker(bruker_id: int) -> Bruker | None:
+    with ny_session() as s:
+        return s.get(Bruker, bruker_id)
+    
+def hent_bruker_med_firma(bruker_id: int) -> Bruker | None:        
+    """Henter brukeren sammen med firmaet (til profilsiden)."""
+    with ny_session() as s:
+        sporring = (
+            select(Bruker)
+            .where(Bruker.id == bruker_id)
+            .options(selectinload(Bruker.firma))
+        )
+        return s.exec(sporring).first()
+
+
+def hent_dagens_jobber(bruker_id: int, dato: date | None = None) -> list[Jobb]:
+    """Dagsplanen for en montør, sortert i rekkefølge. Kunden lastes med."""
+    dato = dato or date.today()
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .where(Jobb.montor_id == bruker_id, Jobb.dato == dato)
+            .order_by(Jobb.rekkefolge)
+            .options(selectinload(Jobb.kunde), selectinload(Jobb.registreringer))
+        )
+        return list(s.exec(sporring).all())
+
+def hent_alle_jobber(bruker_id: int) -> list[Jobb]:
+    """Alle jobbene til en montør (alle datoer), sortert etter dato og tid. Kunden lastes med."""
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .where(Jobb.montor_id == bruker_id)
+            .order_by(Jobb.dato, Jobb.starttid)
+            .options(selectinload(Jobb.kunde))
+        )
+        return list(s.exec(sporring).all())
+    
+def hent_mine_registreringer(bruker_id: int) -> list[Registrering]:
+    """Alle jobbregistreringene til brukeren, nyeste først (til Mine data)."""
+    with ny_session() as s:
+        sporring = (
+            select(Registrering)
+            .where(Registrering.bruker_id == bruker_id)
+            .order_by(Registrering.tidspunkt.desc())
+            .options(selectinload(Registrering.jobb).selectinload(Jobb.kunde))
+        )
+        return list(s.exec(sporring).all())
+
+
+def meld_feil(registrering_id: int, bruker_id: int, tekst: str) -> Feilmelding:
+    """Lagrer at montøren mener en registrering er feil, så kontoret kan rette den."""
+    tekst = tekst.strip()[:500]        # ingen tomme eller veldig lange meldinger
+    if not tekst:
+        raise ValueError("Skriv hva som er feil.")
+    with ny_session() as s:
+        melding = Feilmelding(registrering_id=registrering_id, bruker_id=bruker_id, tekst=tekst)
+        s.add(melding)
+        s.commit()
+        s.refresh(melding)
+        return melding
+
+
+def hent_meldte_feil(bruker_id: int) -> set[int]:
+    """Id-ene til registreringene brukeren har meldt feil på."""
+    with ny_session() as s:
+        return set(s.exec(select(Feilmelding.registrering_id)
+                          .where(Feilmelding.bruker_id == bruker_id)).all())
+
+def hent_jobb(jobb_id: int) -> Jobb | None:
+    with ny_session() as s:
+        sporring = (
+            select(Jobb)
+            .where(Jobb.id == jobb_id)
+            .options(
+                selectinload(Jobb.kunde),
+                selectinload(Jobb.montor),
+                selectinload(Jobb.registreringer),
+            )
+        )
+        return s.exec(sporring).first()
+
+
 def lagre_registrering(
     jobb_id: int,
     bruker_id: int,
@@ -190,6 +368,11 @@ def lagre_registrering(
         jobb = s.get(Jobb, jobb_id)
         if jobb is None:
             raise ValueError(f"Fant ingen jobb med id {jobb_id}")
+
+        # F45: bare montøren som har jobben, kan registrere på den.
+        # Ellers kunne hvem som helst sende "ferdig" på en annens jobb via API-et.
+        if jobb.montor_id != bruker_id:
+            raise PermissionError(f"Bruker {bruker_id} har ikke tilgang til jobb {jobb_id}")
 
         reg = Registrering(
             jobb_id=jobb_id,
