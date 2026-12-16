@@ -1,7 +1,5 @@
 """F44: Bytt passord. Bruker samme hashing som innloggingen (F14):
 passordet lagres aldri i klartekst, bare hash og et nytt tilfeldig salt."""
-import hmac
-
 from . import database as db
 from .models import Bruker
 
@@ -32,10 +30,8 @@ def bytt_passord(bruker_id: int, gammelt: str, nytt: str, gjenta: str) -> str | 
         bruker = s.get(Bruker, bruker_id)
         if bruker is None or not bruker.passord_hash:
             return "Fant ikke brukeren."
-        riktig = hmac.compare_digest(
-            db.lag_passord_hash(gammelt, bruker.salt), bruker.passord_hash
-        )
-        if not riktig:
+        # F47: sjekk_passord godtar både nye og gamle (svakere) hasher
+        if not db.sjekk_passord(bruker, gammelt):
             return "Det gamle passordet er feil."
         db.sett_passord(bruker, nytt)   # nytt salt + ny hash
         s.add(bruker)
