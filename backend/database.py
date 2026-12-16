@@ -509,3 +509,45 @@ def legg_til_i_dagsplan(
         s.commit()
         s.refresh(jobb)
         return jobb
+
+
+# ---------------------------------------------------------------------------
+# Automatisk sletting (F48)
+# ---------------------------------------------------------------------------
+
+# Registreringene skal lagres i 5 år (står også i models.py). Etter det slettes de,
+# så vi ikke tar vare på personopplysninger lenger enn nødvendig (GDPR art. 5).
+OPPBEVARING_AAR = 5
+
+
+def slett_gamle_registreringer(naa_tid: datetime | None = None) -> int:
+    """
+    Sletter registreringer som er eldre enn OPPBEVARING_AAR, sammen med svar fra
+    kontoret og feilmeldinger som hører til dem. Returnerer hvor mange som ble slettet.
+    Kjøres når API-et starter (se nederst i api.py).
+    """
+    naa_tid = naa_tid or naa()
+    if naa_tid.tzinfo is None:
+        naa_tid = naa_tid.replace(tzinfo=timezone.utc)
+    try:
+        grense = naa_tid.replace(year=naa_tid.year - OPPBEVARING_AAR)
+    except ValueError:                      # 29. februar finnes ikke alle år
+        grense = naa_tid.replace(year=naa_tid.year - OPPBEVARING_AAR, day=28)
+
+    antall = 0
+    with ny_session() as s:
+        for reg in s.exec(select(Registrering)).all():
+            tidspunkt = reg.tidspunkt
+            if tidspunkt.tzinfo is None:    # SQLite gir tilbake uten tidssone
+                tidspunkt = tidspunkt.replace(tzinfo=timezone.utc)
+            if tidspunkt >= grense:
+                continue
+
+            for svar in s.exec(select(KontorSvar).where(KontorSvar.registrering_id == reg.id)).all():
+                s.delete(svar)
+            for melding in s.exec(select(Feilmelding).where(Feilmelding.registrering_id == reg.id)).all():
+                s.delete(melding)
+            s.delete(reg)
+            antall += 1
+        s.commit()
+    return antall
