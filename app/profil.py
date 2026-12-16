@@ -1,5 +1,6 @@
 """Profil-siden: hvem som er logget inn, og valg for Mine data, Innstillinger,
 Varsler og Logg ut. «Mine data» åpner en side med opplysningene om brukeren.
+F49: «Varsler» viser uleste svar fra kontoret.
 
 Opplysningene hentes fra databasen (backend/).
 """
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import flet as ft
 
-from hanske import er_pa, maal, sett_pa, tilbake_knapp
+from hanske import er_pa, maal, sett_pa, stor_knapp, tilbake_knapp
 from hjem import MORK, ORANSJE
 
 # Gjør backend/ tilgjengelig når siden startes fra app-mappen.
@@ -20,6 +21,9 @@ from innlogging import innlogget_bruker_id, logg_ut  # noqa: E402
 from mine_data import bygg_mine_data  # noqa: E402
 from tidsbruk import bygg_tidsbruk  # noqa: E402  F34: Tidsbruk-siden
 from innstillinger import bygg_innstillinger  # noqa: E402  F44: Innstillinger-siden
+from backend.varsler import (  # noqa: E402  F49: Varsler
+    antall_nye_varsler, merk_varsler_som_lest, nye_varsler, varsler_tekst,
+)
 
 GRA_TEKST = "#666666"  # F37: mørkere grå, kontrast 5.1:1 (krav 4.5:1)
 ROD = "#D92D20"
@@ -173,7 +177,8 @@ def melding(e, tekst: str):
 
 
 def profil_side(profil: dict, on_mine_data, on_tidsbruk=None,
-                on_innstillinger=None, on_hanskemodus=lambda: None) -> ft.Column:
+                on_innstillinger=None, on_hanskemodus=lambda: None,
+                on_varsler=None, antall_varsler: int = 0) -> ft.Column:
     """Profil med navn, rolle, firma og valgene under."""
     undertekst = " · ".join(d for d in (profil["rolle"], profil["firma"]) if d)
 
@@ -204,8 +209,12 @@ def profil_side(profil: dict, on_mine_data, on_tidsbruk=None,
             hanskemodus_kort(on_hanskemodus),
             valg_kort(ft.Icons.SETTINGS_OUTLINED, "Innstillinger",
                       on_innstillinger or (lambda e: melding(e, "Innstillinger kommer senere."))),  # F44
-            valg_kort(ft.Icons.NOTIFICATIONS_NONE, "Varsler",
-                      lambda e: melding(e, "Varsler kommer senere.")),
+            # F49: viser hvor mange nye svar fra kontoret som venter
+            valg_kort(ft.Icons.NOTIFICATIONS_ACTIVE_OUTLINED if antall_varsler
+                      else ft.Icons.NOTIFICATIONS_NONE, "Varsler",
+                      on_varsler or (lambda e: melding(e, "Varsler kommer senere.")),
+                      undertekst=varsler_tekst(antall_varsler),
+                      ikon_farge=MORK, ikon_bakgrunn=ORANSJE if antall_varsler else GRA_BAKGRUNN),
             valg_kort(ft.Icons.LOGOUT, "Logg ut",
                       lambda e: logg_ut(e.page),
                       ikon_farge=ROD, tekst_farge=ROD, pil=False),
@@ -233,6 +242,45 @@ def mine_data_side(profil: dict, on_tilbake) -> ft.Column:
     )
 
 
+def varsel_kort(svar, reg) -> ft.Container:
+    """F49: Ett varsel: når kontoret svarte, hva de svarte og hvilken kunde det gjelder."""
+    kunde = reg.jobb.kunde if reg.jobb else None
+    tid = db.lokal_tid(svar.tidspunkt).strftime("%d.%m kl. %H:%M")
+    linjer = [
+        ft.Text(f"FRA KONTORET · {tid}", size=14, color=GRA_TEKST, weight=ft.FontWeight.W_600),
+        ft.Text(svar.tekst, size=20, weight=ft.FontWeight.BOLD),
+    ]
+    if kunde is not None:
+        linjer.append(ft.Text(kunde.navn, size=16, color=MORK))
+        linjer.append(ft.Text(kunde.gateadresse, size=14, color=GRA_TEKST))
+    return ft.Container(
+        content=ft.Column(linjer, spacing=4),
+        bgcolor="white",
+        padding=16,
+        border_radius=16,
+        border=ft.Border.all(2, ORANSJE),
+    )
+
+
+def varsler_side(bruker_id: int, on_tilbake, on_lest) -> ft.Column:
+    """F49: Varsler-siden: alle uleste svar fra kontoret, og en knapp for å merke dem som lest."""
+    varsler = nye_varsler(bruker_id)
+    innhold = [
+        tilbake_knapp(on_tilbake),
+        ft.Text("Varsler", size=30, weight=ft.FontWeight.BOLD),
+    ]
+    if not varsler:
+        innhold.append(ft.Text(
+            "Ingen nye varsler. Du får et varsel her når kontoret svarer på en registrering.",
+            size=16, color=GRA_TEKST))
+    else:
+        innhold.append(ft.Text(varsler_tekst(len(varsler)), size=15, color=GRA_TEKST))
+        innhold.extend(varsel_kort(svar, reg) for svar, reg in varsler)
+        innhold.append(stor_knapp("Merk som lest", ft.Icons.DONE_ALL, on_lest,
+                                  bgcolor=ORANSJE, color=MORK))
+    return ft.Column(innhold, spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
+
+
 def bygg_profil(bruker_id: int | None = None,
                 on_hanskemodus=None) -> ft.Container:
     """
@@ -256,7 +304,9 @@ def bygg_profil(bruker_id: int | None = None,
         side.content = profil_side(profil, on_mine_data=vis_mine_data,
                                    on_tidsbruk=vis_tidsbruk,  # F34
                                    on_innstillinger=vis_innstillinger,  # F44
-                                   on_hanskemodus=hanskemodus_endret)  # F35
+                                   on_hanskemodus=hanskemodus_endret,  # F35
+                                   on_varsler=vis_varsler,  # F49
+                                   antall_varsler=antall_nye_varsler(bruker_id))
         if e:
             side.update()
 
@@ -277,6 +327,16 @@ def bygg_profil(bruker_id: int | None = None,
     def vis_innstillinger(e):
         side.content = bygg_innstillinger(on_tilbake=lambda: vis_profil(True))
         side.update()
+
+    # F49: Varsler-siden. «Tilbake» går til Profil, og antallet oppdateres.
+    def vis_varsler(e=None):
+        side.content = varsler_side(bruker_id, on_tilbake=lambda e: vis_profil(True),
+                                    on_lest=merk_lest)
+        side.update()
+
+    def merk_lest(e):
+        merk_varsler_som_lest(bruker_id)
+        vis_varsler()
 
     def vis_opplysninger():
         side.content = mine_data_side(profil, on_tilbake=vis_mine_data)
