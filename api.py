@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import date, datetime, time
 import sqlite3
 from pathlib import Path
@@ -16,6 +16,13 @@ app = FastAPI(title="OneDevOS API")
 # Registreringer ligger i app.db (backend/). Bare henvendelser (F12) ligger fortsatt i onedevos.db.
 # Filen ligger alltid ved siden av api.py, uansett hvilken mappe API-et startes fra.
 DB_FIL = Path(__file__).resolve().parent / "onedevos.db"
+
+# F46: maks lengde på tekst som kommer inn i API-et. For lang tekst gir 422 og lagres ikke,
+# så ingen kan fylle databasen eller gjøre svar og notater uleselige.
+MAKS_KORT = 100       # navn, kunde, kontaktperson
+MAKS_TELEFON = 20
+MAKS_OPPDRAG = 200
+MAKS_TEKST = 1000     # svar fra kontoret og beskrivelse av henvendelse
 
 
 def opprett_henvendelse_database():
@@ -49,14 +56,14 @@ class Jobbregistrering(BaseModel):
 
 
 class NyttSvar(BaseModel):
-    tekst: str
+    tekst: str = Field(max_length=MAKS_TEKST)
 
 
 class NyHenvendelse(BaseModel):
-    kunde: str
-    kontaktperson: str = ""
-    telefon: str
-    beskrivelse: str
+    kunde: str = Field(max_length=MAKS_KORT)
+    kontaktperson: str = Field("", max_length=MAKS_KORT)
+    telefon: str = Field(max_length=MAKS_TELEFON)
+    beskrivelse: str = Field(max_length=MAKS_TEKST)
 
 
 @app.get("/")
@@ -193,7 +200,7 @@ class NyJobbIDagsplan(BaseModel):
     dato: date                 # «2026-12-10»
     starttid: time             # «08:00»
     sluttid: time              # «09:30»
-    oppdrag: str               # f.eks. «Bytte vindu, kjøkken»
+    oppdrag: str = Field(max_length=MAKS_OPPDRAG)   # f.eks. «Bytte vindu, kjøkken»
     opprettet_av_id: int | None = None
 
 
